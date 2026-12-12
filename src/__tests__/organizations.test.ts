@@ -44,7 +44,7 @@ describe('threatlocker_organizations_list_children', () => {
       pageSize: 50,
     });
     expect(result.content[0].text).toBe(
-      JSON.stringify({ organizations: [{ id: 'org-child-1' }] }, null, 2),
+      JSON.stringify({ organizations: [{ id: 'org-child-1' }] }),
     );
   });
 });
@@ -56,7 +56,7 @@ describe('threatlocker_organizations_get_auth_key', () => {
     const result = await organizationsHandler.handleCall('threatlocker_organizations_get_auth_key', {});
     expect(getAuthKey).toHaveBeenCalledWith();
     expect(getAuthKey).toHaveBeenCalledTimes(1);
-    expect(result.content[0].text).toBe(JSON.stringify({ authKey: 'redacted-in-this-test' }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ authKey: 'redacted-in-this-test' }));
   });
 
   it('does not accept caller-supplied args as an override for which org the key belongs to', async () => {
@@ -144,7 +144,7 @@ describe('threatlocker_organizations_for_move_computers', () => {
 
     expect(listForMoveComputers).toHaveBeenCalledWith();
     expect(result.content[0].text).toBe(
-      JSON.stringify([{ id: 'org-1' }, { id: 'org-2' }], null, 2),
+      JSON.stringify([{ id: 'org-1' }, { id: 'org-2' }]),
     );
   });
 });

@@ -47,7 +47,7 @@ describe('threatlocker_approvals_list', () => {
       searchText: 'chrome.exe',
       childOrganizations: true,
     });
-    expect(result.content[0].text).toBe(JSON.stringify({ items: [], total: 0 }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ items: [], total: 0 }));
     expect(result.isError).toBeUndefined();
   });
 
@@ -84,7 +84,7 @@ describe('threatlocker_approvals_get', () => {
     });
 
     expect(get).toHaveBeenCalledWith('ar-1');
-    expect(result.content[0].text).toBe(JSON.stringify({ id: 'ar-1', status: 'Pending' }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ id: 'ar-1', status: 'Pending' }));
   });
 });
 
@@ -96,7 +96,7 @@ describe('threatlocker_approvals_pending_count', () => {
     const result = await approvalRequestsHandler.handleCall('threatlocker_approvals_pending_count', {});
 
     expect(getPendingCount).toHaveBeenCalledWith();
-    expect(result.content[0].text).toBe(JSON.stringify({ count: 7 }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ count: 7 }));
   });
 });
 
@@ -111,7 +111,7 @@ describe('threatlocker_approvals_get_permit_application', () => {
     );
 
     expect(getPermitApplication).toHaveBeenCalledWith('ar-2');
-    expect(result.content[0].text).toBe(JSON.stringify({ applicationName: 'chrome.exe' }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ applicationName: 'chrome.exe' }));
   });
 });
 
