@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Security
+
+- Patched vulnerable dependencies reported by Trivy (lockfile updates, `ip-address` override) and upgraded Alpine packages in the image; the bundled npm CLI is removed from the runtime image (from WYRE-AI/threatlocker-mcp#78).
+
 ### Fixed
 
 - A ThreatLocker rate limit (HTTP 429) follows the fleet 429 policy via node-threatlocker 3.2.2: it is retried at most once, and only for a `Retry-After` of 10 s or less; otherwise the tool fails at once. The tool error carries `structuredContent: { error_type: "rate_limited", retry_after_seconds: N }` with the same N as `Try again in N s.` in the text (at least 1; 60 without a `Retry-After`).
