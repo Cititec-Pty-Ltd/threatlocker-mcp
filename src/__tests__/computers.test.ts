@@ -81,7 +81,7 @@ describe('threatlocker_computers_list', () => {
     });
 
     expect(result.content[0].text).toBe(
-      JSON.stringify({ computers: [{ id: 'c1' }], total: 1 }, null, 2),
+      JSON.stringify({ computers: [{ id: 'c1' }], total: 1 }),
     );
   });
 });
@@ -96,7 +96,7 @@ describe('threatlocker_computers_get', () => {
     });
 
     expect(get).toHaveBeenCalledWith('c1');
-    expect(result.content[0].text).toBe(JSON.stringify({ id: 'c1', name: 'DESKTOP-1' }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ id: 'c1', name: 'DESKTOP-1' }));
   });
 });
 
@@ -127,7 +127,7 @@ describe('threatlocker_computers_get_checkins', () => {
     });
 
     expect(result.content[0].text).toBe(
-      JSON.stringify({ checkins: [{ id: 'chk1' }] }, null, 2),
+      JSON.stringify({ checkins: [{ id: 'chk1' }] }),
     );
   });
 });

@@ -301,7 +301,7 @@ describe('threatlocker_audit_get', () => {
     });
 
     expect(get).toHaveBeenCalledWith('opaque-id', { sourceTableId: 1 });
-    expect(result.content[0].text).toBe(JSON.stringify({ eActionLogId: 'opaque-id' }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ eActionLogId: 'opaque-id' }));
     expect(result.isError).toBeUndefined();
   });
 
@@ -345,7 +345,7 @@ describe('threatlocker_audit_get', () => {
     });
 
     expect(get).toHaveBeenCalledWith('al-1', { sourceTableId: 1 });
-    expect(result.content[0].text).toBe(JSON.stringify({ eActionLogId: 'al-1' }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ eActionLogId: 'al-1' }));
   });
 
   it('rejects a numeric actionLogId alias before calling get', async () => {
@@ -540,7 +540,7 @@ describe('threatlocker_audit_file_history', () => {
       fullPath: 'C:\\Program Files\\App\\app.exe',
       hostname: 'WORKSTATION-1',
     });
-    expect(result.content[0].text).toBe(JSON.stringify({ events: [] }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ events: [] }));
     expect(result.isError).toBeUndefined();
   });
 

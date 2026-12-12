@@ -42,7 +42,7 @@ describe('threatlocker_computer_groups_list', () => {
       includeAllComputers: true,
       includeGlobal: false,
     });
-    expect(result.content[0].text).toBe(JSON.stringify({ groups: [{ id: 'g1' }] }, null, 2));
+    expect(result.content[0].text).toBe(JSON.stringify({ groups: [{ id: 'g1' }] }));
   });
 
   it('passes undefined filters through when no args are given', async () => {
@@ -68,7 +68,7 @@ describe('threatlocker_computer_groups_dropdown', () => {
 
     expect(getDropdown).toHaveBeenCalledWith();
     expect(result.content[0].text).toBe(
-      JSON.stringify([{ id: 'g1', name: 'All Computers' }], null, 2),
+      JSON.stringify([{ id: 'g1', name: 'All Computers' }]),
     );
   });
 });

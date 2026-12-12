@@ -68,13 +68,13 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       };
       logger.info('API call: computers.list', params);
       const result = await client.computers.list(params);
-      return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     }
     case 'threatlocker_computers_get': {
       const computerId = args.computerId as string;
       logger.info('API call: computers.get', { computerId });
       const computer = await client.computers.get(computerId);
-      return { content: [{ type: 'text', text: JSON.stringify(computer, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(computer) }] };
     }
     case 'threatlocker_computers_get_checkins': {
       const params = {
@@ -87,7 +87,7 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       // not (computerId, paginationObject) — the previous two-argument call
       // silently dropped computerId, causing the API to reject the request.
       const checkins = await client.computers.getCheckins(params);
-      return { content: [{ type: 'text', text: JSON.stringify(checkins, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(checkins) }] };
     }
     default:
       return { content: [{ type: 'text', text: `Unknown tool: ${toolName}` }], isError: true };

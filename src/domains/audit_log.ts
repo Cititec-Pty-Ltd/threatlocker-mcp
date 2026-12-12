@@ -291,7 +291,7 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       logger.info('API call: auditLog.search', params);
       const result = await client.auditLog.search(params);
       const normalized = normalizeAuditSearchResult(result);
-      return { content: [{ type: 'text', text: JSON.stringify(normalized, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(normalized) }] };
     }
     case 'threatlocker_audit_get': {
       // node-threatlocker@3.0.0 (WYREAI-386): get(id: string, { sourceTableId }?)
@@ -312,7 +312,7 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       if (organizationId !== undefined) getOptions.organizationId = organizationId;
       try {
         const auditEntry = await getAuditEntry(client, eActionLogId, getOptions);
-        return { content: [{ type: 'text', text: JSON.stringify(auditEntry, null, 2) }] };
+        return { content: [{ type: 'text', text: JSON.stringify(auditEntry) }] };
       } catch (error) {
         if (!isHttp500(error)) throw error;
         const probed = sourceTableId === undefined ? SOURCE_TABLE_IDS : undefined;
@@ -335,7 +335,7 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       }
       logger.info('API call: auditLog.getFileHistory', params);
       const history = await client.auditLog.getFileHistory(params);
-      return { content: [{ type: 'text', text: JSON.stringify(history, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(history) }] };
     }
     default:
       return { content: [{ type: 'text', text: `Unknown tool: ${toolName}` }], isError: true };
