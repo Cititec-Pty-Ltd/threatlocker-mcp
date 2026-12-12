@@ -40,12 +40,12 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       };
       logger.info('API call: computerGroups.list', params);
       const result = await client.computerGroups.list(params);
-      return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     }
     case 'threatlocker_computer_groups_dropdown': {
       logger.info('API call: computerGroups.getDropdown');
       const dropdown = await client.computerGroups.getDropdown();
-      return { content: [{ type: 'text', text: JSON.stringify(dropdown, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(dropdown) }] };
     }
     default:
       return { content: [{ type: 'text', text: `Unknown tool: ${toolName}` }], isError: true };

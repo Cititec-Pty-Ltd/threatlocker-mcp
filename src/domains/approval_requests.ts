@@ -95,24 +95,24 @@ async function dispatch(toolName: string, args: Record<string, unknown>): Promis
       };
       logger.info('API call: approvalRequests.list', params);
       const result = await client.approvalRequests.list(params);
-      return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     }
     case 'threatlocker_approvals_get': {
       const approvalRequestId = args.approvalRequestId as string;
       logger.info('API call: approvalRequests.get', { approvalRequestId });
       const approval = await client.approvalRequests.get(approvalRequestId);
-      return { content: [{ type: 'text', text: JSON.stringify(approval, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(approval) }] };
     }
     case 'threatlocker_approvals_pending_count': {
       logger.info('API call: approvalRequests.getPendingCount');
       const count = await client.approvalRequests.getPendingCount();
-      return { content: [{ type: 'text', text: JSON.stringify(count, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(count) }] };
     }
     case 'threatlocker_approvals_get_permit_application': {
       const approvalRequestId = args.approvalRequestId as string;
       logger.info('API call: approvalRequests.getPermitApplication', { approvalRequestId });
       const permitApp = await client.approvalRequests.getPermitApplication(approvalRequestId);
-      return { content: [{ type: 'text', text: JSON.stringify(permitApp, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(permitApp) }] };
     }
     default:
       return { content: [{ type: 'text', text: `Unknown tool: ${toolName}` }], isError: true };

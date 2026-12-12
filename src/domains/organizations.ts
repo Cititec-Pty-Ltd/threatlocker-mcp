@@ -50,7 +50,7 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       };
       logger.info('API call: organizations.listChildren', params);
       const result = await client.organizations.listChildren(params);
-      return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     }
     case 'threatlocker_organizations_get_auth_key': {
       // Never log the key itself. The org is determined solely by the request-scoped client
@@ -68,12 +68,12 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       if ((typeof keys.authKey !== 'string' || !keys.authKey.trim()) && typeof keys.key === 'string' && keys.key.trim()) {
         keys.authKey = keys.key.trim();
       }
-      return { content: [{ type: 'text', text: JSON.stringify(body, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(body) }] };
     }
     case 'threatlocker_organizations_for_move_computers': {
       logger.info('API call: organizations.listForMoveComputers');
       const organizations = await client.organizations.listForMoveComputers();
-      return { content: [{ type: 'text', text: JSON.stringify(organizations, null, 2) }] };
+      return { content: [{ type: 'text', text: JSON.stringify(organizations) }] };
     }
     default:
       return { content: [{ type: 'text', text: `Unknown tool: ${toolName}` }], isError: true };
