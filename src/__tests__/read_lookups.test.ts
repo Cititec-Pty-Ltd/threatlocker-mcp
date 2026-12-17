@@ -76,6 +76,19 @@ describe('applications domain', () => {
     await applicationsHandler.handleCall('threatlocker_ringfence_legacy_check', { applicationIds: [ID] });
     expect(hasLegacyPolicy).toHaveBeenCalledWith({ applicationIds: [ID], ringfencePolicyIds: [] });
   });
+  it('ringfence 403 names the missing permission', async () => {
+    const err = Object.assign(new Error('Forbidden'), { name: 'ForbiddenError', statusCode: 403 });
+    mockClient({ ringfence: { getAgentVersion: vi.fn().mockRejectedValue(err) } });
+    const result = await applicationsHandler.handleCall('threatlocker_ringfence_agent_version', {});
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/View Ringfence Policies/);
+  });
+
+  it('other 403s are passed through unchanged', async () => {
+    const err = Object.assign(new Error('Forbidden'), { name: 'ForbiddenError', statusCode: 403 });
+    mockClient({ tags: { list: vi.fn().mockRejectedValue(err) } });
+    await expect(applicationsHandler.handleCall('threatlocker_tags_list', {})).rejects.toThrow('Forbidden');
+  });
 });
 
 describe('system_audit domain', () => {

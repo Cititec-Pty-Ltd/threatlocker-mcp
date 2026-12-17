@@ -44,9 +44,30 @@ describe('detectInstance', () => {
     expect(fetchMock.mock.calls.length).toBe(callsAfterFirst);
   });
 
-  it('throws a descriptive error when every instance rejects the key', async () => {
+  it('says the key is unknown when every instance answers HTTP 440', async () => {
     stubFetchAccepting('none-of-them');
-    await expect(detectInstance('bad-key')).rejects.toThrow(/rejected by all/i);
+    const err = await detectInstance('bad-key').catch((e: Error) => e);
+    expect(String(err)).toMatch(/No portal instance recognises this API key/);
+    expect(String(err)).toMatch(/g: HTTP 440/);
+  });
+
+  it('says the key was refused when an instance answers 401 or 403', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL) => {
+        const status = String(url).includes('portalapi.g.threatlocker.com') ? 403 : 440;
+        return { ok: false, status } as Response;
+      }),
+    );
+    const err = await detectInstance('weak-key').catch((e: Error) => e);
+    expect(String(err)).toMatch(/refused it \(HTTP 401\/403\)/);
+    expect(String(err)).toMatch(/g: HTTP 403/);
+  });
+
+  it('says the portal could not be reached when every probe fails on the network', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('fetch failed'); }));
+    const err = await detectInstance('any-key').catch((e: Error) => e);
+    expect(String(err)).toMatch(/could be reached/);
   });
 
   it('still detects when probes to other instances throw network errors', async () => {
