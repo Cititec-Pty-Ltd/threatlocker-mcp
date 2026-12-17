@@ -17,13 +17,17 @@ beforeEach(() => {
 });
 
 describe('approvalRequestsHandler.getTools', () => {
-  it('exposes exactly the four approval-request tools', () => {
+  it('exposes the four read tools and the four write tools', () => {
     const names = approvalRequestsHandler.getTools().map((t) => t.name);
     expect(names).toEqual([
       'threatlocker_approvals_list',
       'threatlocker_approvals_get',
       'threatlocker_approvals_pending_count',
       'threatlocker_approvals_get_permit_application',
+      'threatlocker_approvals_permit',
+      'threatlocker_approvals_permit_org_wide',
+      'threatlocker_approvals_reject',
+      'threatlocker_approvals_take_ownership',
     ]);
   });
 });
@@ -83,7 +87,7 @@ describe('threatlocker_approvals_get', () => {
       approvalRequestId: 'ar-1',
     });
 
-    expect(get).toHaveBeenCalledWith('ar-1');
+    expect(get).toHaveBeenCalledWith('ar-1', undefined);
     expect(result.content[0].text).toBe(JSON.stringify({ id: 'ar-1', status: 'Pending' }));
   });
 });
@@ -110,7 +114,7 @@ describe('threatlocker_approvals_get_permit_application', () => {
       { approvalRequestId: 'ar-2' },
     );
 
-    expect(getPermitApplication).toHaveBeenCalledWith('ar-2');
+    expect(getPermitApplication).toHaveBeenCalledWith('ar-2', undefined);
     expect(result.content[0].text).toBe(JSON.stringify({ applicationName: 'chrome.exe' }));
   });
 });
