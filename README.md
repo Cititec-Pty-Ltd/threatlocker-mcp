@@ -34,6 +34,10 @@ A Model Context Protocol (MCP) server that provides AI assistants with access to
 - `threatlocker_approvals_get` - Get detailed approval request information
 - `threatlocker_approvals_pending_count` - Get count of pending approvals
 - `threatlocker_approvals_get_permit_application` - Get permit application details
+- `threatlocker_approvals_permit` - Approve a request for the requesting computer or a computer group (write; `preview: true` first)
+- `threatlocker_approvals_permit_org_wide` - Approve a request for every computer in its organization (write)
+- `threatlocker_approvals_reject` - Reject a request, optionally emailing the requestor (write)
+- `threatlocker_approvals_take_ownership` - Assign a request to the API user (write)
 
 > **Troubleshooting:** if approval tools return an HTTP 401 / "Authentication failed" while audit tools work with the same key, the ThreatLocker API user/role lacks Approval Center permissions. An admin must grant them in the ThreatLocker portal; retrying will not help.
 

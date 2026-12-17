@@ -6,9 +6,13 @@
 
 ### Fixed
 
+- `threatlocker_approvals_get` and `threatlocker_approvals_get_permit_application` take `organizationId` and send it as the ManagedOrganizationId header. Requests in client (child) organizations returned "Bad request" without it.
+
 - A ThreatLocker rate limit (HTTP 429) follows the fleet 429 policy via node-threatlocker 3.2.2: it is retried at most once, and only for a `Retry-After` of 10 s or less; otherwise the tool fails at once. The tool error carries `structuredContent: { error_type: "rate_limited", retry_after_seconds: N }` with the same N as `Try again in N s.` in the text (at least 1; 60 without a `Retry-After`).
 
 ### Added
+
+- Approval request write tools (need node-threatlocker 3.3.0 and an API user allowed to approve): `threatlocker_approvals_permit` (approve for the requesting computer or a computer group, with a matching, existing or new application, a hash or path + certificate rule, optional ringfencing, an optional expiry date, and the Autotask ticket recorded on the request), `threatlocker_approvals_permit_org_wide` (the same for every computer in the organization, a separate tool so the host can make it admin only), `threatlocker_approvals_reject` (emails the requestor only when asked) and `threatlocker_approvals_take_ownership`. Each refuses a request that is no longer pending; the permit tools take `preview: true` to show exactly what would be approved without sending it. Temporary permit is left out: ThreatLocker does not document its scope values.
 
 - `threatlocker_audit_search` takes `actionId` (1 Permit, 2 Deny, 3 Deny with option to request,
   6 Ringfenced, 99 Any Deny), `actionType`, `onlyTrueDenies`, `simulateDeny` and `groupBys`, so

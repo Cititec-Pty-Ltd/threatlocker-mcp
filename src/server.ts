@@ -9,9 +9,9 @@ import { setServerRef } from './utils/server-ref.js';
 import type { DomainName } from './utils/types.js';
 
 /**
- * Every tool in this server only reads from ThreatLocker, so each one is
- * labelled read-only. Clients use these hints to tell reads from changes.
- * A tool that changes anything must set its own annotations instead.
+ * Tools that only read from ThreatLocker are labelled read-only by default.
+ * Clients use these hints to tell reads from changes. A tool that changes
+ * anything (the approval-request write tools) sets its own annotations.
  */
 export const READ_ONLY_ANNOTATIONS = {
   readOnlyHint: true,

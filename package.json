@@ -34,7 +34,7 @@
   "author": "WYRE Technology",
   "license": "Apache-2.0",
   "dependencies": {
-    "@cititec-pty-ltd/node-threatlocker": "^3.2.2",
+    "@cititec-pty-ltd/node-threatlocker": "^3.3.0",
     "@modelcontextprotocol/sdk": "^1.32.2"
   },
   "devDependencies": {
