@@ -6,11 +6,17 @@
 
 ### Fixed
 
+- Instance auto-detection now says why it failed: HTTP 440 everywhere means no portal instance knows the API key, 401/403 means the key is known but refused, network errors mean the portal could not be reached; the error lists each instance's result. It used to say only "rejected by all portal instances", which hid a wrong key behind a vague message.
+
+- The ringfence tools explain an HTTP 403: the API key's role needs View Ringfence Policies (ThreatLocker refuses every RingfencePolicy read without it while other reads work).
+
 - `threatlocker_approvals_get` and `threatlocker_approvals_get_permit_application` take `organizationId` and send it as the ManagedOrganizationId header. Requests in client (child) organizations returned "Bad request" without it.
 
 - A ThreatLocker rate limit (HTTP 429) follows the fleet 429 policy via node-threatlocker 3.2.2: it is retried at most once, and only for a `Retry-After` of 10 s or less; otherwise the tool fails at once. The tool error carries `structuredContent: { error_type: "rate_limited", retry_after_seconds: N }` with the same N as `Try again in N s.` in the text (at least 1; 60 without a `Retry-After`).
 
 ### Added
+
+- `threatlocker_approvals_permit_preview`: a read-only tool that builds the exact approval a permit would send (scope computer, group or organization) and returns its summary and warnings, without sending anything. Hosts that gate write tools behind approval can offer the preview without an approval step. `preview: true` on the permit tools still works and never sends.
 
 - Approval request write tools (need node-threatlocker 3.3.0 and an API user allowed to approve): `threatlocker_approvals_permit` (approve for the requesting computer or a computer group, with a matching, existing or new application, a hash or path + certificate rule, optional ringfencing, an optional expiry date, and the Autotask ticket recorded on the request), `threatlocker_approvals_permit_org_wide` (the same for every computer in the organization, a separate tool so the host can make it admin only), `threatlocker_approvals_reject` (emails the requestor only when asked) and `threatlocker_approvals_take_ownership`. Each refuses a request that is no longer pending; the permit tools take `preview: true` to show exactly what would be approved without sending it. Temporary permit is left out: ThreatLocker does not document its scope values.
 

@@ -17,13 +17,14 @@ beforeEach(() => {
 });
 
 describe('approvalRequestsHandler.getTools', () => {
-  it('exposes the four read tools and the four write tools', () => {
+  it('exposes the five read tools and the four write tools', () => {
     const names = approvalRequestsHandler.getTools().map((t) => t.name);
     expect(names).toEqual([
       'threatlocker_approvals_list',
       'threatlocker_approvals_get',
       'threatlocker_approvals_pending_count',
       'threatlocker_approvals_get_permit_application',
+      'threatlocker_approvals_permit_preview',
       'threatlocker_approvals_permit',
       'threatlocker_approvals_permit_org_wide',
       'threatlocker_approvals_reject',

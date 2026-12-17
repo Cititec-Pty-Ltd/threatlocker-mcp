@@ -127,7 +127,27 @@ function osType(v: unknown): OsType | undefined {
   return n === 0 || n === 1 || n === 2 || n === 3 || n === 5 ? n : undefined;
 }
 
+// ThreatLocker answers HTTP 403 on every RingfencePolicy endpoint when the API user role lacks
+// "View Ringfence Policies", while other reads keep working: say so instead of a bare "Forbidden".
+const RINGFENCE_FORBIDDEN =
+  'ThreatLocker refused this ringfence read (HTTP 403). The API key' + "'s role needs the View Ringfence Policies " +
+  'permission (Administration > Roles in the ThreatLocker portal).';
+
 async function handleCall(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  try {
+    return await dispatch(toolName, args);
+  } catch (error) {
+    const e = error as { name?: unknown; statusCode?: unknown; message?: unknown } | null;
+    const forbidden =
+      !!e && (e.name === 'ForbiddenError' || e.statusCode === 403 || e.message === 'Forbidden');
+    if (forbidden && toolName.startsWith('threatlocker_ringfence_')) {
+      return { content: [{ type: 'text', text: RINGFENCE_FORBIDDEN }], isError: true };
+    }
+    throw error;
+  }
+}
+
+async function dispatch(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
   const client = await getClient();
   const org = scope(args);
 

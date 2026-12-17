@@ -124,8 +124,34 @@ describe('buildPermitBody', () => {
   });
 });
 
+describe('threatlocker_approvals_permit_preview', () => {
+  it('returns the summary and never sends', async () => {
+    const getPermitApplication = vi.fn().mockResolvedValue(permitApp());
+    const permitApplication = vi.fn();
+    mockClient({ getPermitApplication, permitApplication });
+    const result = await approvalRequestsHandler.handleCall('threatlocker_approvals_permit_preview', {
+      approvalRequestId: REQ, organizationId: ORG, application: 'matching',
+    });
+    expect(getPermitApplication).toHaveBeenCalledWith(REQ, { organizationId: ORG });
+    expect(permitApplication).not.toHaveBeenCalled();
+    expect(JSON.parse(result.content[0].text)).toMatchObject({ preview: true, sent: false });
+  });
+
+  it('previews an organization-wide approval without sending', async () => {
+    const getPermitApplication = vi.fn().mockResolvedValue(permitApp());
+    const permitApplication = vi.fn();
+    mockClient({ getPermitApplication, permitApplication });
+    const result = await approvalRequestsHandler.handleCall('threatlocker_approvals_permit_preview', {
+      approvalRequestId: REQ, organizationId: ORG, application: 'matching', scope: 'organization',
+    });
+    expect(permitApplication).not.toHaveBeenCalled();
+    expect(result.isError).toBeFalsy();
+    expect(JSON.parse(result.content[0].text).summary).toBeTruthy();
+  });
+});
+
 describe('threatlocker_approvals_permit', () => {
-  it('previews without sending', async () => {
+  it('still honours preview: true without sending', async () => {
     const getPermitApplication = vi.fn().mockResolvedValue(permitApp());
     const permitApplication = vi.fn();
     mockClient({ getPermitApplication, permitApplication });

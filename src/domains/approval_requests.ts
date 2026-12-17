@@ -71,6 +71,14 @@ function readTools(): Tool[] {
         required: ['approvalRequestId'],
       },
     },
+    {
+      name: 'threatlocker_approvals_permit_preview',
+      description:
+        'Read only: build the exact approval threatlocker_approvals_permit (or _permit_org_wide with scope organization) would send, ' +
+        'and return its summary and any warnings. Nothing is sent to ThreatLocker. Show the summary to the technician before proposing the approval.',
+      inputSchema: { type: 'object' as const, properties: permitProps('preview'), required: ['approvalRequestId', 'organizationId', 'application'] } as Tool['inputSchema'],
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
   ];
 }
 
@@ -89,7 +97,7 @@ const REQUEST_PROPS = {
   },
 } as const;
 
-function permitProps(includeScope: boolean): Record<string, unknown> {
+function permitProps(includeScope: boolean | "preview"): Record<string, unknown> {
   return {
     ...REQUEST_PROPS,
     application: {
@@ -108,8 +116,11 @@ function permitProps(includeScope: boolean): Record<string, unknown> {
       ? {
           scope: {
             type: 'string',
-            enum: ['computer', 'group'],
-            description: 'Where the new policy applies: computer (default, the requesting computer only) or group (a computer group).',
+            enum: includeScope === 'preview' ? ['computer', 'group', 'organization'] : ['computer', 'group'],
+            description:
+              includeScope === 'preview'
+                ? 'Where the new policy would apply: computer (default), group, or organization (what threatlocker_approvals_permit_org_wide would do).'
+                : 'Where the new policy applies: computer (default, the requesting computer only) or group (a computer group).',
           },
           computerGroupId: { type: 'string', description: 'For scope group: the computer group GUID. Defaults to the requesting computer\'s group.' },
         }
@@ -126,10 +137,6 @@ function permitProps(includeScope: boolean): Record<string, unknown> {
     expiresAt: { type: 'string', description: 'Optional ISO 8601 date/time when the new policy expires, for a time-limited approval.' },
     ticket: { type: 'string', description: 'Autotask ticket number, recorded on the request.' },
     comments: { type: 'string', description: 'Why it was approved, recorded on the request.' },
-    preview: {
-      type: 'boolean',
-      description: 'true: build and return the summary without sending anything. Use it to show the technician exactly what will be approved.',
-    },
   };
 }
 
@@ -139,7 +146,7 @@ function writeTools(): Tool[] {
       name: 'threatlocker_approvals_permit',
       description:
         'Approve a pending Application Control request for the requesting computer or a computer group (the portal\'s Approve button). ' +
-        'Read threatlocker_approvals_get_permit_application first, then call with preview true and show the summary before approving. ' +
+        'Call threatlocker_approvals_permit_preview with the same inputs first and show its summary before approving. ' +
         'For the whole organization use threatlocker_approvals_permit_org_wide.',
       inputSchema: { type: 'object' as const, properties: permitProps(true), required: ['approvalRequestId', 'organizationId', 'application'] } as Tool['inputSchema'],
       annotations: { ...WRITE_ANNOTATIONS },
@@ -148,7 +155,7 @@ function writeTools(): Tool[] {
       name: 'threatlocker_approvals_permit_org_wide',
       description:
         'Approve a pending Application Control request with a new policy for EVERY computer in the request\'s organization. ' +
-        'Same inputs as threatlocker_approvals_permit without scope. Call with preview true first.',
+        'Same inputs as threatlocker_approvals_permit without scope. Call threatlocker_approvals_permit_preview with scope organization first.',
       inputSchema: { type: 'object' as const, properties: permitProps(false), required: ['approvalRequestId', 'organizationId', 'application'] } as Tool['inputSchema'],
       annotations: { ...WRITE_ANNOTATIONS },
     },
@@ -239,14 +246,16 @@ async function dispatch(toolName: string, args: Record<string, unknown>): Promis
       return { content: [{ type: 'text', text: JSON.stringify(permitApp) }] };
     }
     case 'threatlocker_approvals_permit':
-    case 'threatlocker_approvals_permit_org_wide': {
+    case 'threatlocker_approvals_permit_org_wide':
+    case 'threatlocker_approvals_permit_preview': {
       const { approvalRequestId, organizationId } = requestArgs(args);
       const orgWide = toolName === 'threatlocker_approvals_permit_org_wide';
+      const previewOnly = toolName === 'threatlocker_approvals_permit_preview';
       const scope = orgWide ? 'organization' : (optionalString(args.scope) ?? 'computer');
       if (scope !== 'computer' && scope !== 'group' && scope !== 'organization') {
         return errorText('scope must be computer or group (use threatlocker_approvals_permit_org_wide for the whole organization).');
       }
-      if (!orgWide && scope === 'organization') {
+      if (!orgWide && !previewOnly && scope === 'organization') {
         return errorText('Use threatlocker_approvals_permit_org_wide to approve for the whole organization.');
       }
       const application = optionalString(args.application);
@@ -278,7 +287,9 @@ async function dispatch(toolName: string, args: Record<string, unknown>): Promis
       } catch (e) {
         return errorText(e instanceof Error ? e.message : String(e));
       }
-      if (args.preview === true) {
+      // preview: true on the write tools is still honoured (never sends), so an older caller cannot
+      // turn a preview into a real approval; the schema now points to threatlocker_approvals_permit_preview.
+      if (previewOnly || args.preview === true) {
         return { content: [{ type: 'text', text: JSON.stringify({ preview: true, sent: false, summary: built.summary }) }] };
       }
       logger.info('API call: approvalRequests.permitApplication', { approvalRequestId, organizationId, scope, application });

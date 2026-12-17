@@ -42,11 +42,31 @@ export async function detectInstance(apiKey: string): Promise<string> {
     cache.set(cacheKey, instance);
     logger.info('Auto-detected ThreatLocker portal instance', { instance });
     return instance;
-  } catch {
-    throw new Error(
-      'Could not auto-detect the ThreatLocker portal instance: the API key was ' +
-        'rejected by all portal instances (b–h). Verify the API key, or set ' +
-        'the portal instance explicitly.',
-    );
+  } catch (err) {
+    throw new Error(describeProbeFailure(err));
   }
+}
+
+/**
+ * Explain why every probe failed, from the per-instance errors, so the real cause shows: HTTP 440
+ * everywhere means the key is not known on any instance; 401/403 means the key is known but may not
+ * read approval requests; network errors mean the portal could not be reached at all.
+ */
+export function describeProbeFailure(err: unknown): string {
+  const errors = err instanceof AggregateError ? err.errors : [err];
+  const outcomes = errors.map((e, i) => `${PORTAL_INSTANCES[i] ?? '?'}: ${e instanceof Error ? e.message : String(e)}`);
+  const statuses = errors.map((e) => (e instanceof Error ? /^HTTP (\d+)$/.exec(e.message)?.[1] : undefined));
+  let cause: string;
+  if (statuses.every((x) => x === '440')) {
+    cause = 'No portal instance recognises this API key (HTTP 440 everywhere): check the key value, or generate a new one.';
+  } else if (statuses.some((x) => x === '401' || x === '403')) {
+    cause =
+      'An instance knows the key but refused it (HTTP 401/403): check the API user role can view approvals, ' +
+      'or set THREATLOCKER_INSTANCE to skip this check.';
+  } else if (statuses.every((x) => x === undefined)) {
+    cause = 'No portal instance could be reached (network or timeout): check outbound HTTPS to portalapi.<instance>.threatlocker.com.';
+  } else {
+    cause = 'Verify the API key, or set THREATLOCKER_INSTANCE explicitly.';
+  }
+  return `Could not auto-detect the ThreatLocker portal instance. ${cause} Probe results: ${outcomes.join('; ')}.`;
 }
