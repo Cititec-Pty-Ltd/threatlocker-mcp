@@ -10,6 +10,8 @@
 
 ### Added
 
+- Read tools (need node-threatlocker 3.4.0), each taking `organizationId` for client organizations: `threatlocker_policies_get` (which policy allowed or blocked something), `threatlocker_applications_get`, `threatlocker_applications_research`, `threatlocker_applications_search`, `threatlocker_applications_matching`, `threatlocker_ringfence_get`, `threatlocker_ringfence_legacy_check`, `threatlocker_ringfence_agent_version`, `threatlocker_tags_list`, `threatlocker_tags_get`, `threatlocker_system_audit_search` (the portal's own audit), `threatlocker_computers_agent_versions`, `threatlocker_computers_list_online` and `threatlocker_computer_groups_for_permit`. New navigation domains `applications` and `system_audit`.
+
 - `threatlocker_audit_search` takes `actionId` (1 Permit, 2 Deny, 3 Deny with option to request,
   6 Ringfenced, 99 Any Deny), `actionType`, `onlyTrueDenies`, `simulateDeny` and `groupBys`, so
   denies can be filtered and counted by cause (for example `actionId: 2, groupBys: [6, 9]` for

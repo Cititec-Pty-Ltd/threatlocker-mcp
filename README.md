@@ -24,10 +24,27 @@ A Model Context Protocol (MCP) server that provides AI assistants with access to
 - `threatlocker_computers_list` - List computers with filters (search, group, pagination)
 - `threatlocker_computers_get` - Get detailed computer information
 - `threatlocker_computers_get_checkins` - Get computer checkin history
+- `threatlocker_computers_agent_versions` - ThreatLocker agent versions across computers
+- `threatlocker_computers_list_online` - Computers checked in right now
 
 ### Computer Groups
 - `threatlocker_computer_groups_list` - List computer groups with filters
 - `threatlocker_computer_groups_dropdown` - Get computer groups for dropdown selection
+- `threatlocker_computer_groups_for_permit` - Groups an approval can target
+
+### Applications and Policies
+- `threatlocker_policies_get` - Get a policy (use the policyId on an audit row or request)
+- `threatlocker_applications_get` - Get an application and its file rules
+- `threatlocker_applications_research` - ThreatLocker research details for an application
+- `threatlocker_applications_search` - Search applications by name
+- `threatlocker_applications_matching` - Applications a file matches (hash, SHA256, path, certificate)
+- `threatlocker_ringfence_get` - What a ringfenced application may reach
+- `threatlocker_ringfence_legacy_check` - Whether applications or ringfence policies use the legacy format
+- `threatlocker_ringfence_agent_version` - Agent version the current ringfencing needs
+- `threatlocker_tags_list` / `threatlocker_tags_get` - Tags used in policies
+
+### System Audit
+- `threatlocker_system_audit_search` - The portal's own audit: sign-ins, approvals, policy and computer changes
 
 ### Approval Requests
 - `threatlocker_approvals_list` - List approval requests with status filters

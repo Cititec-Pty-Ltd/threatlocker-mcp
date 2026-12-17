@@ -33,6 +33,16 @@ export async function getDomainHandler(domain: DomainName): Promise<DomainHandle
       handler = organizationsHandler;
       break;
     }
+    case 'applications': {
+      const { applicationsHandler } = await import('./applications.js');
+      handler = applicationsHandler;
+      break;
+    }
+    case 'system_audit': {
+      const { systemAuditHandler } = await import('./system_audit.js');
+      handler = systemAuditHandler;
+      break;
+    }
     default:
       throw new Error(`Unknown domain: ${domain}`);
   }
