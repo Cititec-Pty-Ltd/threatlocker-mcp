@@ -97,6 +97,10 @@ describe('buildPermitBody', () => {
     expect(() => buildPermitBody(pa, { application: 'matching', scope: 'computer' })).toThrow(/not pending/);
   });
 
+  it('refuses useExistingPolicy with a new application', () => {
+    expect(() => buildPermitBody(permitApp(), { application: 'new', applicationName: 'X', scope: 'computer', useExistingPolicy: true })).toThrow(/no policy yet/);
+  });
+
   it('refuses a new application with no rule', () => {
     expect(() => buildPermitBody(permitApp(), { application: 'new', applicationName: 'X', scope: 'computer', rule: 'none' })).toThrow(/needs a rule/);
   });

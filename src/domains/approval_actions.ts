@@ -147,6 +147,9 @@ export function buildPermitBody(pa: Obj, choices: PermitChoices, now: Date = new
 
   // Scope
   const useExistingPolicy = choices.useExistingPolicy === true;
+  if (useExistingPolicy && choices.application === 'new') {
+    throw new Error('A new application has no policy yet, so useExistingPolicy cannot be used with it: leave useExistingPolicy off so a policy is created.');
+  }
   let policyLevel: Obj = {};
   let scopeText: string;
   const orgName = str(req.organizationName) || str(fd.organizationName) || str(pa.organizationId);
