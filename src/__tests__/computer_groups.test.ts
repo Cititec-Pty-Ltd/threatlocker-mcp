@@ -17,11 +17,12 @@ beforeEach(() => {
 });
 
 describe('computerGroupsHandler.getTools', () => {
-  it('exposes exactly the two computer-group tools', () => {
+  it('exposes exactly the three computer-group tools', () => {
     const names = computerGroupsHandler.getTools().map((t) => t.name);
     expect(names).toEqual([
       'threatlocker_computer_groups_list',
       'threatlocker_computer_groups_dropdown',
+      'threatlocker_computer_groups_for_permit',
     ]);
   });
 });

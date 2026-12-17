@@ -1,0 +1,104 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { applicationsHandler } from '../domains/applications.js';
+import { systemAuditHandler } from '../domains/system_audit.js';
+import { computersHandler } from '../domains/computers.js';
+import { computerGroupsHandler } from '../domains/computer_groups.js';
+import { getClient } from '../utils/client.js';
+
+vi.mock('../utils/client.js', () => ({
+  getClient: vi.fn(),
+}));
+
+const ORG = '11111111-1111-1111-1111-111111111111';
+const ID = '33333333-3333-3333-3333-333333333333';
+
+function mockClient(client: Record<string, unknown>) {
+  (getClient as ReturnType<typeof vi.fn>).mockResolvedValue(client);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('applications domain', () => {
+  it('lists its ten tools', () => {
+    expect(applicationsHandler.getTools().map((t) => t.name)).toEqual([
+      'threatlocker_policies_get',
+      'threatlocker_applications_get',
+      'threatlocker_applications_research',
+      'threatlocker_applications_search',
+      'threatlocker_applications_matching',
+      'threatlocker_ringfence_get',
+      'threatlocker_ringfence_legacy_check',
+      'threatlocker_ringfence_agent_version',
+      'threatlocker_tags_list',
+      'threatlocker_tags_get',
+    ]);
+  });
+
+  it('policies_get passes the id and organization', async () => {
+    const get = vi.fn().mockResolvedValue({ policyId: ID });
+    mockClient({ policies: { get } });
+    const result = await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID, organizationId: ORG });
+    expect(get).toHaveBeenCalledWith(ID, { organizationId: ORG });
+    expect(JSON.parse(result.content[0].text)).toEqual({ policyId: ID });
+  });
+
+  it('policies_get without an organization uses the key\'s own', async () => {
+    const get = vi.fn().mockResolvedValue({});
+    mockClient({ policies: { get } });
+    await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID });
+    expect(get).toHaveBeenCalledWith(ID, {});
+  });
+
+  it('requires the id', async () => {
+    mockClient({ policies: { get: vi.fn() } });
+    await expect(applicationsHandler.handleCall('threatlocker_policies_get', {})).rejects.toThrow(/policyId is required/);
+  });
+
+  it('applications_search maps the filters', async () => {
+    const search = vi.fn().mockResolvedValue([]);
+    mockClient({ applications: { search } });
+    await applicationsHandler.handleCall('threatlocker_applications_search', { searchText: 'chrome', organizationId: ORG, includeBuiltIn: true, osType: 2 });
+    expect(search).toHaveBeenCalledWith({ organizationId: ORG, searchText: 'chrome', includeBuiltIn: true, onlyPermitted: false, osType: 2 });
+  });
+
+  it('applications_matching turns certSubject into certs and drops empty fields', async () => {
+    const getMatching = vi.fn().mockResolvedValue([]);
+    mockClient({ applications: { getMatching } });
+    await applicationsHandler.handleCall('threatlocker_applications_matching', { sha256: 'ABC', certSubject: 'cn=x' });
+    expect(getMatching).toHaveBeenCalledWith({ sha256: 'ABC', certs: [{ subject: 'cn=x' }] });
+  });
+
+  it('ringfence_legacy_check accepts arrays', async () => {
+    const hasLegacyPolicy = vi.fn().mockResolvedValue(false);
+    mockClient({ ringfence: { hasLegacyPolicy } });
+    await applicationsHandler.handleCall('threatlocker_ringfence_legacy_check', { applicationIds: [ID] });
+    expect(hasLegacyPolicy).toHaveBeenCalledWith({ applicationIds: [ID], ringfencePolicyIds: [] });
+  });
+});
+
+describe('system_audit domain', () => {
+  it('maps the filters', async () => {
+    const search = vi.fn().mockResolvedValue({ items: [] });
+    mockClient({ systemAudit: { search } });
+    await systemAuditHandler.handleCall('threatlocker_system_audit_search', { username: 'adrian', action: 'Delete', childOrganizations: true, pageSize: 50 });
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ username: 'adrian', action: 'Delete', viewChildOrganizations: true, pageSize: 50 }));
+  });
+});
+
+describe('computer lookups', () => {
+  it('agent_versions passes childOrganizations', async () => {
+    const getAgentVersions = vi.fn().mockResolvedValue([]);
+    mockClient({ computers: { getAgentVersions } });
+    await computersHandler.handleCall('threatlocker_computers_agent_versions', { childOrganizations: true });
+    expect(getAgentVersions).toHaveBeenCalledWith({ includeChildOrganizations: true });
+  });
+
+  it('computer_groups_for_permit passes the organization and osType', async () => {
+    const getForPermitApplication = vi.fn().mockResolvedValue([]);
+    mockClient({ computerGroups: { getForPermitApplication } });
+    await computerGroupsHandler.handleCall('threatlocker_computer_groups_for_permit', { organizationId: ORG, osType: 1 });
+    expect(getForPermitApplication).toHaveBeenCalledWith({ organizationId: ORG, osType: 1 });
+  });
+});

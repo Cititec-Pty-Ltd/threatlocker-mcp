@@ -17,12 +17,14 @@ beforeEach(() => {
 });
 
 describe('computersHandler.getTools', () => {
-  it('exposes exactly the three computer tools', () => {
+  it('exposes exactly the five computer tools', () => {
     const names = computersHandler.getTools().map((t) => t.name);
     expect(names).toEqual([
       'threatlocker_computers_list',
       'threatlocker_computers_get',
       'threatlocker_computers_get_checkins',
+      'threatlocker_computers_agent_versions',
+      'threatlocker_computers_list_online',
     ]);
   });
 });

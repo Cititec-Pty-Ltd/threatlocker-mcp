@@ -2,6 +2,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { DomainHandler, CallToolResult } from '../utils/types.js';
 import { getClient } from '../utils/client.js';
 import { logger } from '../utils/logger.js';
+import { ORGANIZATION_ID_PROP, optionalNumber, scope } from './lookup_utils.js';
 import { elicitText } from '../utils/elicitation.js';
 
 function getTools(): Tool[] {
@@ -42,6 +43,29 @@ function getTools(): Tool[] {
           pageSize: { type: 'number', description: 'Page size (default 50)' },
         },
         required: ['computerId'],
+      },
+    },
+    {
+      name: 'threatlocker_computers_agent_versions',
+      description: 'ThreatLocker agent versions across computers, to find out-of-date agents (compare with threatlocker_ringfence_agent_version).',
+      inputSchema: {
+        type: 'object' as const,
+        properties: {
+          childOrganizations: { type: 'boolean', description: 'Include child organizations (default false)' },
+          organizationId: ORGANIZATION_ID_PROP,
+        },
+      },
+    },
+    {
+      name: 'threatlocker_computers_list_online',
+      description: 'Computers checked in to ThreatLocker right now.',
+      inputSchema: {
+        type: 'object' as const,
+        properties: {
+          organizationId: ORGANIZATION_ID_PROP,
+          pageNumber: { type: 'number', description: 'Page number (default 1)' },
+          pageSize: { type: 'number', description: 'Page size (default 25)' },
+        },
       },
     },
   ];
@@ -88,6 +112,16 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       // silently dropped computerId, causing the API to reject the request.
       const checkins = await client.computers.getCheckins(params);
       return { content: [{ type: 'text', text: JSON.stringify(checkins) }] };
+    }
+    case 'threatlocker_computers_agent_versions': {
+      const params = { ...scope(args), includeChildOrganizations: args.childOrganizations === true };
+      logger.info('API call: computers.getAgentVersions', params);
+      return { content: [{ type: 'text', text: JSON.stringify(await client.computers.getAgentVersions(params)) }] };
+    }
+    case 'threatlocker_computers_list_online': {
+      const params = { ...scope(args), pageNumber: optionalNumber(args.pageNumber), pageSize: optionalNumber(args.pageSize) };
+      logger.info('API call: computers.listOnline', params);
+      return { content: [{ type: 'text', text: JSON.stringify(await client.computers.listOnline(params)) }] };
     }
     default:
       return { content: [{ type: 'text', text: `Unknown tool: ${toolName}` }], isError: true };
