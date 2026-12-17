@@ -4,7 +4,14 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createMcpServer } from '../server.js';
 
 describe('tool annotations', () => {
-  it('labels every listed tool read-only', async () => {
+  const WRITE_TOOLS = new Set([
+    'threatlocker_approvals_permit',
+    'threatlocker_approvals_permit_org_wide',
+    'threatlocker_approvals_reject',
+    'threatlocker_approvals_take_ownership',
+  ]);
+
+  it('labels every read tool read-only and every write tool as a write', async () => {
     const server = createMcpServer();
     const client = new Client({ name: 'annotations-test', version: '0.0.0' });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -12,8 +19,14 @@ describe('tool annotations', () => {
 
     const { tools } = await client.listTools();
     expect(tools.length).toBeGreaterThan(0);
+    const listedWrites = tools.filter((t) => WRITE_TOOLS.has(t.name)).map((t) => t.name);
+    expect(listedWrites.sort()).toEqual([...WRITE_TOOLS].sort());
     for (const tool of tools) {
-      expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+      if (WRITE_TOOLS.has(tool.name)) {
+        expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: false, idempotentHint: false });
+      } else {
+        expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+      }
     }
 
     await client.close();
