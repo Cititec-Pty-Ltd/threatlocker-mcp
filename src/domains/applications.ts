@@ -157,14 +157,24 @@ const RINGFENCE_FORBIDDEN =
 // exclusions (over 100,000 characters), more than a client can read in one result.
 const DEFAULT_LIST_LIMIT = 25;
 
-// For every array (at any depth): with search, keeps only the items whose JSON contains it (any
+// True when any string, number or boolean inside item contains needle (already lower case). Values
+// are compared as they are, not as JSON, so a Windows path with single backslashes matches.
+function itemMatches(item: unknown, needle: string): boolean {
+  if (item === null || item === undefined) return false;
+  if (typeof item === 'object') {
+    return Object.values(item as Record<string, unknown>).some((v) => itemMatches(v, needle));
+  }
+  return String(item).toLowerCase().includes(needle);
+}
+
+// For every array (at any depth): with search, keeps only the items with a value containing it (any
 // case) and records <key>Matched; then cuts to the first limit items (0 = no cut). When items were
 // filtered or cut, <key>Total gives the original length so the reader knows the list is partial.
 export function limitLists(value: unknown, limit: number, search?: string): unknown {
   const needle = search?.trim().toLowerCase() || undefined;
   const walk = (v: unknown): unknown => {
     if (Array.isArray(v)) {
-      const kept = needle ? v.filter((item) => JSON.stringify(item ?? null).toLowerCase().includes(needle)) : v;
+      const kept = needle ? v.filter((item) => itemMatches(item, needle)) : v;
       return (limit > 0 ? kept.slice(0, limit) : kept).map(walk);
     }
     if (v === null || typeof v !== 'object') return v;
@@ -174,7 +184,7 @@ export function limitLists(value: unknown, limit: number, search?: string): unkn
       out[k] = walk(child);
       if (!Array.isArray(child)) continue;
       const matched = needle
-        ? child.filter((item) => JSON.stringify(item ?? null).toLowerCase().includes(needle)).length
+        ? child.filter((item) => itemMatches(item, needle)).length
         : child.length;
       if (needle && !(`${k}Matched` in src)) out[`${k}Matched`] = matched;
       if ((needle || (limit > 0 && child.length > limit)) && !(`${k}Total` in src)) out[`${k}Total`] = child.length;

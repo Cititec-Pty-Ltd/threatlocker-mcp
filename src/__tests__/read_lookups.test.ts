@@ -78,12 +78,25 @@ describe('applications domain', () => {
     const exclusions = Array.from({ length: 1058 }, (_, i) => ({ value: `ipv4:10.0.${Math.floor(i / 256)}.${i % 256}` }));
     mockClient({ policies: { get: vi.fn().mockResolvedValue({ name: 'PowerShell', networkExclusions: exclusions }) } });
     const out = JSON.parse(
-      (await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID, listSearch: 'IPV4:10.0.3.7"' })).content[0].text,
+      (await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID, listSearch: 'IPV4:10.0.3.7' })).content[0].text,
     );
     expect(out.name).toBe('PowerShell');
-    expect(out.networkExclusions).toEqual([{ value: 'ipv4:10.0.3.7' }]);
-    expect(out.networkExclusionsMatched).toBe(1);
+    expect(out.networkExclusions).toEqual([{ value: 'ipv4:10.0.3.7' }, { value: 'ipv4:10.0.3.70' }, { value: 'ipv4:10.0.3.71' }, { value: 'ipv4:10.0.3.72' }, { value: 'ipv4:10.0.3.73' }, { value: 'ipv4:10.0.3.74' }, { value: 'ipv4:10.0.3.75' }, { value: 'ipv4:10.0.3.76' }, { value: 'ipv4:10.0.3.77' }, { value: 'ipv4:10.0.3.78' }, { value: 'ipv4:10.0.3.79' }]);
+    expect(out.networkExclusionsMatched).toBe(11);
     expect(out.networkExclusionsTotal).toBe(1058);
+  });
+
+  it('policies_get listSearch matches a Windows path with single backslashes', async () => {
+    mockClient({
+      policies: {
+        get: vi.fn().mockResolvedValue({ fileExclusions: [{ value: 'C:\\Windows\\System32\\cmd.exe' }, { value: 'D:\\Data' }] }),
+      },
+    });
+    const out = JSON.parse(
+      (await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID, listSearch: 'c:\\windows\\system32' })).content[0].text,
+    );
+    expect(out.fileExclusions).toEqual([{ value: 'C:\\Windows\\System32\\cmd.exe' }]);
+    expect(out.fileExclusionsMatched).toBe(1);
   });
 
   it('policies_get listSearch with no match says so', async () => {
