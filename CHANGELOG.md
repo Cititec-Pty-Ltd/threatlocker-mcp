@@ -8,7 +8,9 @@
 
 - Instance auto-detection now says why it failed: HTTP 440 everywhere means no portal instance knows the API key, 401/403 means the key is known but refused, network errors mean the portal could not be reached; the error lists each instance's result. It used to say only "rejected by all portal instances", which hid a wrong key behind a vague message.
 
-- The ringfence tools explain an HTTP 403: the API key's role needs View Ringfence Policies (ThreatLocker refuses every RingfencePolicy read without it while other reads work).
+- The ringfence tools explain an HTTP 403: ThreatLocker refuses the RingfencePolicy reads when the organization does not use the separate Ringfence Policies module (it needs opting in) or the API key's role lacks View Ringfence Policies. The message points to `threatlocker_policies_get`, which reads ringfencing set on an Application Control policy (`ringfencingOptions`).
+
+- `threatlocker_policies_get` no longer returns results too large to read: every list is cut to `listLimit` items (default 25; 0 = all) with `<name>Total` giving the full count, and `listSearch` keeps only items containing a given text (`<name>Matched` gives the count). A ringfenced PowerShell policy with 1,058 network exclusions returned over 111,000 characters.
 
 - `threatlocker_approvals_get` and `threatlocker_approvals_get_permit_application` take `organizationId` and send it as the ManagedOrganizationId header. Requests in client (child) organizations returned "Bad request" without it.
 

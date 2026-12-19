@@ -51,6 +51,51 @@ describe('applications domain', () => {
     expect(get).toHaveBeenCalledWith(ID, {});
   });
 
+  it('policies_get cuts long lists to 25 and gives the full count', async () => {
+    const exclusions = Array.from({ length: 1058 }, (_, i) => ({ value: `ipv4:10.0.${Math.floor(i / 256)}.${i % 256}` }));
+    const get = vi.fn().mockResolvedValue({
+      policyId: ID,
+      networkExclusions: exclusions,
+      ringfencingOptions: { rfNetworkPolicy: [{ v: 1 }, { v: 2 }] },
+    });
+    mockClient({ policies: { get } });
+    const out = JSON.parse((await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID })).content[0].text);
+    expect(out.networkExclusions).toHaveLength(25);
+    expect(out.networkExclusionsTotal).toBe(1058);
+    expect(out.ringfencingOptions.rfNetworkPolicy).toHaveLength(2);
+    expect(out.ringfencingOptions).not.toHaveProperty('rfNetworkPolicyTotal');
+  });
+
+  it('policies_get listLimit 0 returns every item', async () => {
+    const list = Array.from({ length: 60 }, (_, i) => i);
+    mockClient({ policies: { get: vi.fn().mockResolvedValue({ networkExclusions: list }) } });
+    const out = JSON.parse((await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID, listLimit: 0 })).content[0].text);
+    expect(out.networkExclusions).toHaveLength(60);
+    expect(out).not.toHaveProperty('networkExclusionsTotal');
+  });
+
+  it('policies_get listSearch finds one entry in a long list', async () => {
+    const exclusions = Array.from({ length: 1058 }, (_, i) => ({ value: `ipv4:10.0.${Math.floor(i / 256)}.${i % 256}` }));
+    mockClient({ policies: { get: vi.fn().mockResolvedValue({ name: 'PowerShell', networkExclusions: exclusions }) } });
+    const out = JSON.parse(
+      (await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID, listSearch: 'IPV4:10.0.3.7"' })).content[0].text,
+    );
+    expect(out.name).toBe('PowerShell');
+    expect(out.networkExclusions).toEqual([{ value: 'ipv4:10.0.3.7' }]);
+    expect(out.networkExclusionsMatched).toBe(1);
+    expect(out.networkExclusionsTotal).toBe(1058);
+  });
+
+  it('policies_get listSearch with no match says so', async () => {
+    mockClient({ policies: { get: vi.fn().mockResolvedValue({ networkExclusions: [{ value: 'ipv4:1.1.1.1' }] }) } });
+    const out = JSON.parse(
+      (await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ID, listSearch: '9.9.9.9' })).content[0].text,
+    );
+    expect(out.networkExclusions).toEqual([]);
+    expect(out.networkExclusionsMatched).toBe(0);
+    expect(out.networkExclusionsTotal).toBe(1);
+  });
+
   it('requires the id', async () => {
     mockClient({ policies: { get: vi.fn() } });
     await expect(applicationsHandler.handleCall('threatlocker_policies_get', {})).rejects.toThrow(/policyId is required/);
@@ -76,12 +121,14 @@ describe('applications domain', () => {
     await applicationsHandler.handleCall('threatlocker_ringfence_legacy_check', { applicationIds: [ID] });
     expect(hasLegacyPolicy).toHaveBeenCalledWith({ applicationIds: [ID], ringfencePolicyIds: [] });
   });
-  it('ringfence 403 names the missing permission', async () => {
+  it('ringfence 403 explains the module and points to policies_get', async () => {
     const err = Object.assign(new Error('Forbidden'), { name: 'ForbiddenError', statusCode: 403 });
     mockClient({ ringfence: { getAgentVersion: vi.fn().mockRejectedValue(err) } });
     const result = await applicationsHandler.handleCall('threatlocker_ringfence_agent_version', {});
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toMatch(/View Ringfence Policies/);
+    expect(result.content[0].text).toMatch(/Ringfence Policies module/);
+    expect(result.content[0].text).toMatch(/threatlocker_policies_get/);
   });
 
   it('other 403s are passed through unchanged', async () => {

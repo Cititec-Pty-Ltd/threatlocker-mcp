@@ -12,10 +12,26 @@ function getTools(): Tool[] {
       name: 'threatlocker_policies_get',
       description:
         'Get one Application Control policy: its application, action (permit, deny, ringfence), where it applies and its options. ' +
-        'Use the policyId on an audit row or approval request to see which policy allowed or blocked something.',
+        'Use the policyId on an audit row or approval request to see which policy allowed or blocked something. ' +
+        'Ringfenced policies carry their ringfence in ringfencingOptions. Long lists (for example a ringfence\'s ' +
+        'networkExclusions, often 1,000+ entries) are cut to listLimit items, with <name>Total giving the full count; ' +
+        'listSearch filters them first. Each call reads the policy fresh from ThreatLocker.',
       inputSchema: {
         type: 'object' as const,
-        properties: { policyId: { type: 'string', description: 'Policy GUID' }, organizationId: ORGANIZATION_ID_PROP },
+        properties: {
+          policyId: { type: 'string', description: 'Policy GUID' },
+          organizationId: ORGANIZATION_ID_PROP,
+          listSearch: {
+            type: 'string',
+            description:
+              'Keep only list items containing this text (any case), e.g. an IP, host name or file path; ' +
+              '<name>Matched gives how many matched. Use it to check one entry in a long list without fetching it all.',
+          },
+          listLimit: {
+            type: 'number',
+            description: `Most items to return from each list (default ${DEFAULT_LIST_LIMIT}). 0 returns every item; use it only when the full list is needed.`,
+          },
+        },
         required: ['policyId'],
       },
     },
@@ -127,11 +143,51 @@ function osType(v: unknown): OsType | undefined {
   return n === 0 || n === 1 || n === 2 || n === 3 || n === 5 ? n : undefined;
 }
 
-// ThreatLocker answers HTTP 403 on every RingfencePolicy endpoint when the API user role lacks
-// "View Ringfence Policies", while other reads keep working: say so instead of a bare "Forbidden".
+// ThreatLocker answers HTTP 403 on the RingfencePolicy endpoints both when the API user role lacks
+// "View Ringfence Policies" and when the organization has not opted into the separate Ringfence
+// Policies module (RingfencePolicy/OptIn). Ringfencing set inside an Application Control policy is
+// not in that module, so point to threatlocker_policies_get instead of a bare "Forbidden".
 const RINGFENCE_FORBIDDEN =
-  'ThreatLocker refused this ringfence read (HTTP 403). The API key' + "'s role needs the View Ringfence Policies " +
-  'permission (Administration > Roles in the ThreatLocker portal).';
+  'ThreatLocker refused this ringfence read (HTTP 403). These tools read the separate Ringfence Policies module: ' +
+  'the organization may not use it (it needs opting in), or the API key' + "'s role lacks View Ringfence Policies " +
+  '(Administration > Roles). Ringfencing set on an Application Control policy is read with threatlocker_policies_get ' +
+  '(ringfencingOptions), using the policyId from an audit row with action Ringfenced.';
+
+// Most items returned from each list in a policy. A ringfenced policy can carry 1,000+ network
+// exclusions (over 100,000 characters), more than a client can read in one result.
+const DEFAULT_LIST_LIMIT = 25;
+
+// For every array (at any depth): with search, keeps only the items whose JSON contains it (any
+// case) and records <key>Matched; then cuts to the first limit items (0 = no cut). When items were
+// filtered or cut, <key>Total gives the original length so the reader knows the list is partial.
+export function limitLists(value: unknown, limit: number, search?: string): unknown {
+  const needle = search?.trim().toLowerCase() || undefined;
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) {
+      const kept = needle ? v.filter((item) => JSON.stringify(item ?? null).toLowerCase().includes(needle)) : v;
+      return (limit > 0 ? kept.slice(0, limit) : kept).map(walk);
+    }
+    if (v === null || typeof v !== 'object') return v;
+    const src = v as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, child] of Object.entries(src)) {
+      out[k] = walk(child);
+      if (!Array.isArray(child)) continue;
+      const matched = needle
+        ? child.filter((item) => JSON.stringify(item ?? null).toLowerCase().includes(needle)).length
+        : child.length;
+      if (needle && !(`${k}Matched` in src)) out[`${k}Matched`] = matched;
+      if ((needle || (limit > 0 && child.length > limit)) && !(`${k}Total` in src)) out[`${k}Total`] = child.length;
+    }
+    return out;
+  };
+  return walk(value);
+}
+
+function listLimit(v: unknown): number {
+  const n = optionalNumber(v);
+  return n === undefined || !Number.isFinite(n) || n < 0 ? DEFAULT_LIST_LIMIT : Math.floor(n);
+}
 
 async function handleCall(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
   try {
@@ -155,7 +211,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>): Promis
     case 'threatlocker_policies_get': {
       const policyId = requiredString(args, 'policyId');
       logger.info('API call: policies.get', { policyId, ...org });
-      return json(await client.policies.get(policyId, org));
+      return json(limitLists(await client.policies.get(policyId, org), listLimit(args.listLimit), optionalString(args.listSearch)));
     }
     case 'threatlocker_applications_get': {
       const applicationId = requiredString(args, 'applicationId');
