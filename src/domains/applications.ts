@@ -214,7 +214,8 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
 }
 
 async function dispatch(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
-  // applicationId(s) and organizationId are refused here unless they are GUIDs.
+  // policyId, applicationId(s), ringfencePolicyId(s), tagId and organizationId
+  // are refused here unless they are GUIDs.
   assertGuidArgs(args);
   const client = await getClient();
   const org = scope(args);

@@ -3,7 +3,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { createMcpServer } from './server.js';
 import { runWithCredentials } from './utils/client.js';
 import { logger } from './utils/logger.js';
-import { verifyS2sHeader, S2S_HEADER } from './s2s-verify.js';
+import { verifyS2sHeader, resolveS2sMaxSkewSeconds, DEFAULT_S2S_MAX_SKEW_SECONDS, S2S_HEADER, S2S_MAX_SKEW_ENV } from './s2s-verify.js';
 
 const INSECURE_DEV_FLAG = 'MCP_ALLOW_INSECURE_DEV';
 const LOOPBACK_HOST = '127.0.0.1';
@@ -110,6 +110,13 @@ export function startHttpServer(): Server {
   const port = parseInt(process.env.MCP_HTTP_PORT || '8080', 10);
   const host = resolveBindHost(insecureDev);
   const isGatewayMode = process.env.AUTH_MODE === 'gateway';
+  const skew = resolveS2sMaxSkewSeconds();
+  if (skew.invalid !== undefined) {
+    const warning =
+      `SECURITY WARNING: ${S2S_MAX_SKEW_ENV}=${JSON.stringify(skew.invalid.slice(0, 20))} is ignored: it must be a whole number of seconds from 1 to ${DEFAULT_S2S_MAX_SKEW_SECONDS}. The default of ${DEFAULT_S2S_MAX_SKEW_SECONDS} s applies.`;
+    logger.warn(warning);
+    console.error(warning);
+  }
 
   const httpServer = createHttpServer(async (req, res) => {
     // Only the path is used, so parse against a fixed base rather than the
@@ -149,7 +156,7 @@ export function startHttpServer(): Server {
     // vendor tenant. An empty secret only reaches this point when
     // MCP_ALLOW_INSECURE_DEV=1, in which case there is nothing to verify.
     const secret = readS2sSecret();
-    if (secret && !verifyS2sHeader(headerString(req.headers[S2S_HEADER]), secret)) {
+    if (secret && !verifyS2sHeader(headerString(req.headers[S2S_HEADER]), secret, skew.seconds)) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({

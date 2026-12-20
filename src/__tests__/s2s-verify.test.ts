@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createHmac } from "node:crypto";
-import { verifyS2sHeader } from "../s2s-verify.js";
+import { DEFAULT_S2S_MAX_SKEW_SECONDS, resolveS2sMaxSkewSeconds, verifyS2sHeader } from "../s2s-verify.js";
 
 function deriveRecipientSubkey(masterSecret: string, slug: string): string {
   return createHmac("sha256", masterSecret).update(`s2s-recipient:${slug}`).digest("hex");
@@ -54,10 +54,63 @@ describe("verifyS2sHeader", () => {
     expect(verifyS2sHeader(mintHeader(threatlockerSubkey, now), "")).toBe(false);
   });
 
+  it("rejects a timestamp that is not a plain decimal integer", () => {
+    const now = Math.floor(Date.now() / 1000);
+    const hex = mintHeader(threatlockerSubkey, now).split(",v1=")[1];
+    expect(verifyS2sHeader(`t=${now},v1=${hex}`, threatlockerSubkey)).toBe(true);
+    for (const t of [`0${now}`, `00${now}`, `+${now}`, `${now}.0`, ` ${now}`, ""]) {
+      expect(verifyS2sHeader(`t=${t},v1=${hex}`, threatlockerSubkey), t).toBe(false);
+    }
+  });
+
+  it("rejects an upper-case, short or padded signature and a repeated header", () => {
+    const now = Math.floor(Date.now() / 1000);
+    const header = mintHeader(threatlockerSubkey, now);
+    const hex = header.split(",v1=")[1];
+    for (const value of [
+      `t=${now},v1=${hex.toUpperCase()}`,
+      `t=${now},v1=${hex.slice(0, 62)}`,
+      `${header} `,
+      ` ${header}`,
+      `${header}, ${header}`,
+      `v1=${hex},t=${now}`,
+      `t=${now}`,
+    ]) {
+      expect(verifyS2sHeader(value, threatlockerSubkey), value).toBe(false);
+    }
+  });
+
+  it("applies a narrower window when one is passed", () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(verifyS2sHeader(mintHeader(threatlockerSubkey, now - 20), threatlockerSubkey, 30)).toBe(true);
+    expect(verifyS2sHeader(mintHeader(threatlockerSubkey, now - 40), threatlockerSubkey, 30)).toBe(false);
+    expect(verifyS2sHeader(mintHeader(threatlockerSubkey, now + 40), threatlockerSubkey, 30)).toBe(false);
+  });
+
   it("rejects a tampered signature", () => {
     const now = Math.floor(Date.now() / 1000);
     const header = mintHeader(threatlockerSubkey, now);
     const tampered = header.slice(0, -1) + (header.endsWith("0") ? "1" : "0");
     expect(verifyS2sHeader(tampered, threatlockerSubkey)).toBe(false);
+  });
+});
+
+describe("resolveS2sMaxSkewSeconds", () => {
+  it("keeps the gateway's default when unset or blank", () => {
+    expect(DEFAULT_S2S_MAX_SKEW_SECONDS).toBe(300);
+    expect(resolveS2sMaxSkewSeconds(undefined)).toEqual({ seconds: 300 });
+    expect(resolveS2sMaxSkewSeconds("  ")).toEqual({ seconds: 300 });
+  });
+
+  it("accepts a whole number from 1 to the default", () => {
+    expect(resolveS2sMaxSkewSeconds("1")).toEqual({ seconds: 1 });
+    expect(resolveS2sMaxSkewSeconds(" 60 ")).toEqual({ seconds: 60 });
+    expect(resolveS2sMaxSkewSeconds("300")).toEqual({ seconds: 300 });
+  });
+
+  it("never widens the window and reports a value it does not use", () => {
+    for (const raw of ["0", "301", "3600", "-5", "30s", "1.5", "1e2", "abc"]) {
+      expect(resolveS2sMaxSkewSeconds(raw), raw).toEqual({ seconds: 300, invalid: raw });
+    }
   });
 });

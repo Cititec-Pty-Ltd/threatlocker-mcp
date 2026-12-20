@@ -7,9 +7,13 @@
 - `threatlocker_organizations_get_auth_key`: the description now says plainly that the result is a credential. New switch `THREATLOCKER_ALLOW_AUTH_KEY`: unset keeps the tool (no change); `false` or `0` removes it from the tool list and refuses a direct call.
 - `threatlocker_approvals_permit_org_wide` and `threatlocker_approvals_reject` are now annotated `destructiveHint: true`: the first changes policy for every computer in an organisation, and a rejection cannot be undone from this server. `threatlocker_approvals_permit` and `threatlocker_approvals_take_ownership` are unchanged.
 - GUID arguments (`approvalRequestId`, `organizationId`, `computerId`, `applicationId`, `applicationIds`, `computerGroupId`) are checked for the GUID shape before anything is sent to ThreatLocker; another shape is refused with a message naming the argument. `threatlocker_computers_get` and `threatlocker_computers_get_checkins` now also report a missing `computerId` themselves.
+- GUID checking now also covers `policyId`, `ringfencePolicyId`, `ringfencePolicyIds`, `tagId` and `objectId` (`threatlocker_policies_get`, `threatlocker_ringfence_get`, `threatlocker_ringfence_legacy_check`, `threatlocker_tags_get`, `threatlocker_system_audit_search`): another shape is refused before anything is sent to ThreatLocker. Still not GUIDs and checked separately: `eActionLogId` / `actionLogId` (opaque string) and `sourceTableId`.
+- HTTP transport: the `X-Gateway-S2S` timestamp must be a plain decimal integer (no leading zeros). New optional `CONDUIT_S2S_MAX_SKEW_SECONDS` (1-300) narrows the accepted clock difference; unset keeps the gateway's 300 s, and the setting can never widen it. The header format and what the gateway signs are unchanged.
 - Patched vulnerable dependencies reported by Trivy (lockfile updates, `ip-address` override) and upgraded Alpine packages in the image; the bundled npm CLI is removed from the runtime image (from WYRE-AI/threatlocker-mcp#78).
 
 ### Fixed
+
+- A ThreatLocker request that is never answered no longer holds a tool call open: via node-threatlocker 3.4.1 every request attempt times out after 30 s and the tool fails with a timeout error. A timed-out read is retried once; a write is never sent again because of a timeout.
 
 - Instance auto-detection now says why it failed: HTTP 440 everywhere means no portal instance knows the API key, 401/403 means the key is known but refused, network errors mean the portal could not be reached; the error lists each instance's result. It used to say only "rejected by all portal instances", which hid a wrong key behind a vague message.
 

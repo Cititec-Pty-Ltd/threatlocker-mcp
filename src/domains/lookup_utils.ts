@@ -31,10 +31,27 @@ export function isGuid(v: unknown): v is string {
   return typeof v === 'string' && GUID_RE.test(v.trim());
 }
 
-/** Tool arguments that ThreatLocker always issues as GUIDs. */
-const GUID_ARGS = ['approvalRequestId', 'organizationId', 'computerId', 'applicationId', 'computerGroupId'] as const;
+/**
+ * Tool arguments that ThreatLocker always issues as GUIDs. Every handler that
+ * takes one of these calls assertGuidArgs() (or guidArgError()) before
+ * getClient(), so the name alone decides whether an argument is checked.
+ * Not listed on purpose: eActionLogId / actionLogId (an opaque string, checked
+ * by threatlocker_audit_get itself) and sourceTableId / actionId (numbers
+ * checked against their fixed values).
+ */
+const GUID_ARGS = [
+  'approvalRequestId',
+  'organizationId',
+  'computerId',
+  'applicationId',
+  'computerGroupId',
+  'policyId',
+  'ringfencePolicyId',
+  'tagId',
+  'objectId',
+] as const;
 /** The same, for arguments that carry a list of ids. */
-const GUID_LIST_ARGS = ['applicationIds'] as const;
+const GUID_LIST_ARGS = ['applicationIds', 'ringfencePolicyIds'] as const;
 
 function shown(v: unknown): string {
   const text = typeof v === 'string' ? v.trim() : String(v);
