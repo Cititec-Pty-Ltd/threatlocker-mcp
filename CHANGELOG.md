@@ -2,6 +2,11 @@
 
 ### Security
 
+- HTTP transport: `MCP_ALLOW_INSECURE_DEV=1` without `CONDUIT_S2S_SECRET` now always binds `127.0.0.1`. `MCP_HTTP_HOST` is ignored in that mode (a warning is logged when it names another address), so the flag no longer listens on every interface in the container image, which sets `MCP_HTTP_HOST=0.0.0.0`. With a secret configured, `MCP_HTTP_HOST` is honoured as before.
+- HTTP transport: start-up refuses a `CONDUIT_S2S_SECRET` that is a known placeholder (`changeme`, `secret`, `your-s2s-secret`, `gateway-provisioned-secret`, `dev-secret` and similar), also together with `MCP_ALLOW_INSECURE_DEV=1`.
+- `threatlocker_organizations_get_auth_key`: the description now says plainly that the result is a credential. New switch `THREATLOCKER_ALLOW_AUTH_KEY`: unset keeps the tool (no change); `false` or `0` removes it from the tool list and refuses a direct call.
+- `threatlocker_approvals_permit_org_wide` and `threatlocker_approvals_reject` are now annotated `destructiveHint: true`: the first changes policy for every computer in an organisation, and a rejection cannot be undone from this server. `threatlocker_approvals_permit` and `threatlocker_approvals_take_ownership` are unchanged.
+- GUID arguments (`approvalRequestId`, `organizationId`, `computerId`, `applicationId`, `applicationIds`, `computerGroupId`) are checked for the GUID shape before anything is sent to ThreatLocker; another shape is refused with a message naming the argument. `threatlocker_computers_get` and `threatlocker_computers_get_checkins` now also report a missing `computerId` themselves.
 - Patched vulnerable dependencies reported by Trivy (lockfile updates, `ip-address` override) and upgraded Alpine packages in the image; the bundled npm CLI is removed from the runtime image (from WYRE-AI/threatlocker-mcp#78).
 
 ### Fixed

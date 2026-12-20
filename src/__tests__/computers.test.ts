@@ -75,7 +75,7 @@ describe('threatlocker_computers_list', () => {
   });
 
   it('returns the raw list response as JSON', async () => {
-    const list = vi.fn().mockResolvedValue({ computers: [{ id: 'c1' }], total: 1 });
+    const list = vi.fn().mockResolvedValue({ computers: [{ id: 'eeeeeeee-0000-0000-0000-000000000006' }], total: 1 });
     mockClient({ list });
 
     const result = await computersHandler.handleCall('threatlocker_computers_list', {
@@ -83,22 +83,22 @@ describe('threatlocker_computers_list', () => {
     });
 
     expect(result.content[0].text).toBe(
-      JSON.stringify({ computers: [{ id: 'c1' }], total: 1 }),
+      JSON.stringify({ computers: [{ id: 'eeeeeeee-0000-0000-0000-000000000006' }], total: 1 }),
     );
   });
 });
 
 describe('threatlocker_computers_get', () => {
   it('forwards the computerId and returns the mapped response', async () => {
-    const get = vi.fn().mockResolvedValue({ id: 'c1', name: 'DESKTOP-1' });
+    const get = vi.fn().mockResolvedValue({ id: 'eeeeeeee-0000-0000-0000-000000000006', name: 'DESKTOP-1' });
     mockClient({ get });
 
     const result = await computersHandler.handleCall('threatlocker_computers_get', {
-      computerId: 'c1',
+      computerId: 'eeeeeeee-0000-0000-0000-000000000006',
     });
 
-    expect(get).toHaveBeenCalledWith('c1');
-    expect(result.content[0].text).toBe(JSON.stringify({ id: 'c1', name: 'DESKTOP-1' }));
+    expect(get).toHaveBeenCalledWith('eeeeeeee-0000-0000-0000-000000000006');
+    expect(result.content[0].text).toBe(JSON.stringify({ id: 'eeeeeeee-0000-0000-0000-000000000006', name: 'DESKTOP-1' }));
   });
 });
 
@@ -108,7 +108,7 @@ describe('threatlocker_computers_get_checkins', () => {
     mockClient({ getCheckins });
 
     await computersHandler.handleCall('threatlocker_computers_get_checkins', {
-      computerId: 'c1',
+      computerId: 'eeeeeeee-0000-0000-0000-000000000006',
       pageNumber: 2,
       pageSize: 5,
     });
@@ -117,7 +117,7 @@ describe('threatlocker_computers_get_checkins', () => {
     // pageSize}), silently dropped computerId — the SDK method only takes
     // one params object, so computerId never reached the API and every
     // checkin lookup 400'd as a bad request.
-    expect(getCheckins).toHaveBeenCalledWith({ computerId: 'c1', pageNumber: 2, pageSize: 5 });
+    expect(getCheckins).toHaveBeenCalledWith({ computerId: 'eeeeeeee-0000-0000-0000-000000000006', pageNumber: 2, pageSize: 5 });
   });
 
   it('returns the raw checkins response as JSON', async () => {
@@ -125,7 +125,7 @@ describe('threatlocker_computers_get_checkins', () => {
     mockClient({ getCheckins });
 
     const result = await computersHandler.handleCall('threatlocker_computers_get_checkins', {
-      computerId: 'c1',
+      computerId: 'eeeeeeee-0000-0000-0000-000000000006',
     });
 
     expect(result.content[0].text).toBe(

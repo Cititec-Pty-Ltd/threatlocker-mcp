@@ -3,7 +3,25 @@ import type { DomainHandler, CallToolResult } from '../utils/types.js';
 import { getClient } from '../utils/client.js';
 import { logger } from '../utils/logger.js';
 
+const AUTH_KEY_TOOL = 'threatlocker_organizations_get_auth_key';
+const AUTH_KEY_SWITCH = 'THREATLOCKER_ALLOW_AUTH_KEY';
+
+/**
+ * THREATLOCKER_ALLOW_AUTH_KEY=false (or 0) removes the auth key tool: it is
+ * not listed and a direct call is refused. Unset, or any other value, keeps
+ * the tool, as before the switch existed. Read on every call, so it follows
+ * the environment of the running process.
+ */
+export function authKeyToolAllowed(): boolean {
+  const value = (process.env[AUTH_KEY_SWITCH] ?? '').trim().toLowerCase();
+  return value !== 'false' && value !== '0';
+}
+
 function getTools(): Tool[] {
+  return allTools().filter((tool) => tool.name !== AUTH_KEY_TOOL || authKeyToolAllowed());
+}
+
+function allTools(): Tool[] {
   return [
     {
       name: 'threatlocker_organizations_list_children',
@@ -18,10 +36,12 @@ function getTools(): Tool[] {
       },
     },
     {
-      name: 'threatlocker_organizations_get_auth_key',
+      name: AUTH_KEY_TOOL,
       description:
-        'Get the installation auth key for the organization the configured credentials are scoped to. ' +
-        'The returned value is a sensitive installation key; do not log or share it.',
+        'RETURNS A CREDENTIAL. Gets the agent installation auth key for the organization the configured credentials are scoped to, ' +
+        'in plain text in the tool result. Anyone who holds the key can enrol computers into that organization. ' +
+        'Call it only when the key itself is needed, and do not repeat, log, store or share the value. ' +
+        'An operator can remove this tool with THREATLOCKER_ALLOW_AUTH_KEY=false.',
       inputSchema: {
         type: 'object' as const,
         properties: {},
@@ -39,6 +59,13 @@ function getTools(): Tool[] {
 }
 
 async function handleCall(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  // Refused before a client is created, so nothing is sent to ThreatLocker.
+  if (toolName === AUTH_KEY_TOOL && !authKeyToolAllowed()) {
+    return {
+      content: [{ type: 'text', text: `${AUTH_KEY_TOOL} is turned off on this server (${AUTH_KEY_SWITCH}=false). The installation auth key is a credential; get it from the ThreatLocker portal.` }],
+      isError: true,
+    };
+  }
   const client = await getClient();
 
   switch (toolName) {
@@ -52,7 +79,7 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       const result = await client.organizations.listChildren(params);
       return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     }
-    case 'threatlocker_organizations_get_auth_key': {
+    case AUTH_KEY_TOOL: {
       // Never log the key itself. The org is determined solely by the request-scoped client
       // (tenant credentials); tool args must never select it.
       logger.info('API call: organizations.getAuthKey');

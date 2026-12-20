@@ -135,6 +135,96 @@ describe('HTTP startup fail-closed', () => {
     expect(warning).not.toContain(SECRET);
   });
 
+  it('binds 127.0.0.1 in insecure dev mode when MCP_HTTP_HOST is unset', async () => {
+    useHttpEnv({ MCP_ALLOW_INSECURE_DEV: '1', MCP_HTTP_HOST: undefined });
+    vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const server = startHttpServer();
+    servers.push(server);
+    await listening(server);
+
+    expect(server.address()).toMatchObject({ address: '127.0.0.1' });
+  });
+
+  it.each(['0.0.0.0', '::', '10.1.2.3'])(
+    'ignores MCP_HTTP_HOST=%s in insecure dev mode, binds 127.0.0.1 and warns',
+    async (host) => {
+      useHttpEnv({ MCP_ALLOW_INSECURE_DEV: '1', MCP_HTTP_HOST: host });
+      const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+      const stderr: string[] = [];
+      vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+        stderr.push(args.map(String).join(' '));
+      });
+      const exitSpy = vi.spyOn(process, 'exit');
+
+      const server = startHttpServer();
+      servers.push(server);
+      await listening(server);
+
+      expect(exitSpy).not.toHaveBeenCalled();
+      expect(server.address()).toMatchObject({ address: '127.0.0.1' });
+      const warning = warnSpy.mock.calls.map((call) => String(call[0])).join('\n');
+      expect(warning).toContain(`MCP_HTTP_HOST=${host} is ignored`);
+      expect(warning).toContain('127.0.0.1');
+      expect(stderr.join('\n')).toContain(`MCP_HTTP_HOST=${host} is ignored`);
+    },
+  );
+
+  it.each(['localhost', '127.0.0.1', '::1'])(
+    'does not warn about MCP_HTTP_HOST=%s in insecure dev mode',
+    async (host) => {
+      useHttpEnv({ MCP_ALLOW_INSECURE_DEV: '1', MCP_HTTP_HOST: host });
+      const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const server = startHttpServer();
+      servers.push(server);
+      await listening(server);
+
+      expect(server.address()).toMatchObject({ address: '127.0.0.1' });
+      expect(warnSpy.mock.calls.map((call) => String(call[0])).join('\n')).not.toContain('is ignored');
+    },
+  );
+
+  it('still honours a non-loopback MCP_HTTP_HOST when CONDUIT_S2S_SECRET is set', () => {
+    useHttpEnv({ CONDUIT_S2S_SECRET: SECRET, MCP_HTTP_HOST: '0.0.0.0', MCP_ALLOW_INSECURE_DEV: '1' });
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    // Record the bind address without opening a socket on every interface.
+    const listenSpy = vi.spyOn(Server.prototype, 'listen').mockImplementation(function (this: Server) {
+      return this;
+    } as never);
+
+    startHttpServer();
+
+    expect(listenSpy).toHaveBeenCalledTimes(1);
+    expect(listenSpy.mock.calls[0]?.slice(0, 2)).toEqual([0, '0.0.0.0']);
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(['changeme', 'ChangeMe', ' secret ', 'your-s2s-secret', 'replace-me', 'gateway-provisioned-secret', 'dev-secret'])(
+    'refuses to start when CONDUIT_S2S_SECRET is the placeholder %s, also with MCP_ALLOW_INSECURE_DEV=1',
+    (placeholder) => {
+      for (const dev of [undefined, '1']) {
+        useHttpEnv({ CONDUIT_S2S_SECRET: placeholder, MCP_ALLOW_INSECURE_DEV: dev });
+        const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+        const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const listenSpy = vi.spyOn(Server.prototype, 'listen');
+        vi.spyOn(process, 'exit').mockImplementation(throwOnExit);
+
+        expect(() => startHttpServer()).toThrow('exit:1');
+        expect(listenSpy).not.toHaveBeenCalled();
+        const message = errorSpy.mock.calls.map((call) => String(call[0])).join('\n');
+        expect(message).toMatch(/Refusing to start/);
+        expect(message).toMatch(/known placeholder/);
+        expect(message).not.toContain(`=${placeholder.trim()}`);
+        expect(message).not.toContain(`"${placeholder.trim()}"`);
+        expect(warnSpy).not.toHaveBeenCalled();
+        vi.restoreAllMocks();
+      }
+    },
+  );
+
   it('does not treat MCP_ALLOW_INSECURE_DEV values other than 1 as the override', () => {
     useHttpEnv({ MCP_ALLOW_INSECURE_DEV: 'true' });
     vi.spyOn(logger, 'error').mockImplementation(() => {});

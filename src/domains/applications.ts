@@ -2,7 +2,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { DomainHandler, CallToolResult } from '../utils/types.js';
 import { getClient } from '../utils/client.js';
 import { logger } from '../utils/logger.js';
-import { ORGANIZATION_ID_PROP, OS_TYPE_PROP, json, optionalNumber, optionalString, requiredString, scope, stringList } from './lookup_utils.js';
+import { ORGANIZATION_ID_PROP, OS_TYPE_PROP, assertGuidArgs, json, optionalNumber, optionalString, requiredString, scope, stringList } from './lookup_utils.js';
 
 type OsType = 0 | 1 | 2 | 3 | 5;
 
@@ -214,6 +214,8 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
 }
 
 async function dispatch(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  // applicationId(s) and organizationId are refused here unless they are GUIDs.
+  assertGuidArgs(args);
   const client = await getClient();
   const org = scope(args);
 

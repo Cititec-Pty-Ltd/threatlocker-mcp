@@ -67,7 +67,8 @@ ENV MCP_TRANSPORT=http
 ENV MCP_HTTP_PORT=8080
 # All interfaces inside the container. Publish the host port on 127.0.0.1
 # (see docker-compose.yml). The process still refuses to start unless
-# CONDUIT_S2S_SECRET is set at runtime.
+# CONDUIT_S2S_SECRET is set at runtime. With MCP_ALLOW_INSECURE_DEV=1 and no
+# secret this value is ignored and the process listens on 127.0.0.1 only.
 ENV MCP_HTTP_HOST=0.0.0.0
 ENV AUTH_MODE=gateway
 

@@ -6,6 +6,27 @@ import { logger } from './utils/logger.js';
 import { verifyS2sHeader, S2S_HEADER } from './s2s-verify.js';
 
 const INSECURE_DEV_FLAG = 'MCP_ALLOW_INSECURE_DEV';
+const LOOPBACK_HOST = '127.0.0.1';
+
+/**
+ * Public example values, including the ones this repository's own docs have
+ * used. A copied placeholder must not count as a configured secret.
+ * Compared case-insensitively after trim.
+ */
+const KNOWN_PLACEHOLDER_SECRETS = new Set([
+  'replace-with-a-real-secret',
+  'your-s2s-secret',
+  'your-secret',
+  'changeme',
+  'change-me',
+  'placeholder',
+  'secret',
+  'example',
+  'replace-me',
+  's2s-secret',
+  'gateway-provisioned-secret',
+  'dev-secret',
+]);
 
 /** Gateway-provisioned service-to-service secret. Empty means "not configured". */
 export function readS2sSecret(): string {
@@ -14,20 +35,32 @@ export function readS2sSecret(): string {
 
 /**
  * Fail closed: do not listen on HTTP unless the service-to-service secret
- * is configured. MCP_ALLOW_INSECURE_DEV=1 is the only override, and it is
- * local-development only. Never log the secret value.
+ * is configured, and never accept a known placeholder as that secret (also
+ * not together with MCP_ALLOW_INSECURE_DEV=1). MCP_ALLOW_INSECURE_DEV=1 is
+ * the only override, for an empty secret, and it is local-development only:
+ * the server then listens on 127.0.0.1 only (see resolveBindHost). Never log
+ * the secret value.
+ *
+ * Returns true when the server is starting in insecure dev mode.
  */
-export function assertS2sSecretConfigured(): void {
-  if (readS2sSecret()) return;
+export function assertS2sSecretConfigured(): boolean {
+  const secret = readS2sSecret();
+  if (secret && KNOWN_PLACEHOLDER_SECRETS.has(secret.toLowerCase())) {
+    logger.error(
+      'Refusing to start HTTP transport: CONDUIT_S2S_SECRET is a known placeholder. Generate a secret with `openssl rand -hex 32` and set CONDUIT_S2S_SECRET to that value.',
+    );
+    process.exit(1);
+  }
+  if (secret) return false;
 
   if (process.env[INSECURE_DEV_FLAG] === '1') {
     const warning =
-      'SECURITY WARNING: CONDUIT_S2S_SECRET is unset. HTTP transport is starting WITHOUT service-to-service authentication because MCP_ALLOW_INSECURE_DEV=1. This is for local development only and must not be used in production.';
+      'SECURITY WARNING: CONDUIT_S2S_SECRET is unset. HTTP transport is starting WITHOUT service-to-service authentication because MCP_ALLOW_INSECURE_DEV=1, bound to 127.0.0.1 only. This is for local development only and must not be used in production.';
     logger.warn(warning);
     // logger.warn is dropped when LOG_LEVEL=error. Repeat on stderr so the
     // insecure-dev override cannot be silenced by log level.
     console.error(warning);
-    return;
+    return true;
   }
 
   logger.error(
@@ -36,16 +69,46 @@ export function assertS2sSecretConfigured(): void {
   process.exit(1);
 }
 
+/** 127.0.0.1, the rest of 127.0.0.0/8, localhost, and ::1. */
+function isLoopbackBindHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase().replace(/^\[(.+)\]$/, '$1');
+  if (normalized === 'localhost' || normalized === '::1') return true;
+  const bare = normalized.startsWith('::ffff:') ? normalized.slice('::ffff:'.length) : normalized;
+  const parts = bare.split('.');
+  if (parts.length !== 4) return false;
+  if (parts.some((part) => !/^\d{1,3}$/.test(part) || Number(part) > 255)) return false;
+  return parts[0] === '127';
+}
+
+/**
+ * With a configured secret, MCP_HTTP_HOST is honoured (127.0.0.1 when unset).
+ * In insecure dev mode nothing authenticates the caller, so the server always
+ * binds 127.0.0.1, whatever MCP_HTTP_HOST says: the container image sets
+ * MCP_HTTP_HOST=0.0.0.0, and the dev flag must not expose the tools on every
+ * interface there. An ignored value is logged.
+ */
+export function resolveBindHost(insecureDev: boolean): string {
+  const configured = (process.env.MCP_HTTP_HOST ?? '').trim();
+  if (!insecureDev) return configured || LOOPBACK_HOST;
+  if (configured && !isLoopbackBindHost(configured)) {
+    const warning =
+      `SECURITY WARNING: MCP_HTTP_HOST=${configured} is ignored because MCP_ALLOW_INSECURE_DEV=1 without CONDUIT_S2S_SECRET only listens on ${LOOPBACK_HOST}. Set CONDUIT_S2S_SECRET to listen on another address.`;
+    logger.warn(warning);
+    console.error(warning);
+  }
+  return LOOPBACK_HOST;
+}
+
 function headerString(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
   return value;
 }
 
 export function startHttpServer(): Server {
-  assertS2sSecretConfigured();
+  const insecureDev = assertS2sSecretConfigured();
 
   const port = parseInt(process.env.MCP_HTTP_PORT || '8080', 10);
-  const host = process.env.MCP_HTTP_HOST || '127.0.0.1';
+  const host = resolveBindHost(insecureDev);
   const isGatewayMode = process.env.AUTH_MODE === 'gateway';
 
   const httpServer = createHttpServer(async (req, res) => {

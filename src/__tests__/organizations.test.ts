@@ -1,5 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { organizationsHandler } from '../domains/organizations.js';
+import { createMcpServer } from '../server.js';
 import { getClient } from '../utils/client.js';
 
 vi.mock('../utils/client.js', () => ({
@@ -12,8 +15,17 @@ function mockClient(overrides: Record<string, unknown>) {
   return client;
 }
 
+const AUTH_KEY_TOOL = 'threatlocker_organizations_get_auth_key';
+const ORIGINAL_ALLOW_AUTH_KEY = process.env.THREATLOCKER_ALLOW_AUTH_KEY;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  delete process.env.THREATLOCKER_ALLOW_AUTH_KEY;
+});
+
+afterEach(() => {
+  if (ORIGINAL_ALLOW_AUTH_KEY === undefined) delete process.env.THREATLOCKER_ALLOW_AUTH_KEY;
+  else process.env.THREATLOCKER_ALLOW_AUTH_KEY = ORIGINAL_ALLOW_AUTH_KEY;
 });
 
 describe('organizationsHandler.getTools', () => {
@@ -129,6 +141,78 @@ describe('threatlocker_organizations_get_auth_key', () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toMatch(/no auth key in a JSON body/);
+  });
+});
+
+describe('THREATLOCKER_ALLOW_AUTH_KEY', () => {
+  it('says plainly that the tool returns a credential', () => {
+    const tool = organizationsHandler.getTools().find((t) => t.name === AUTH_KEY_TOOL);
+    expect(tool?.description).toMatch(/^RETURNS A CREDENTIAL/);
+    expect(tool?.description).toMatch(/THREATLOCKER_ALLOW_AUTH_KEY=false/);
+  });
+
+  it.each([undefined, '', 'true', '1', 'yes', 'anything-else'])('keeps the tool when the switch is %s', async (value) => {
+    if (value !== undefined) process.env.THREATLOCKER_ALLOW_AUTH_KEY = value;
+    const getAuthKey = vi.fn().mockResolvedValue({ authKey: 'redacted-in-this-test' });
+    mockClient({ getAuthKey });
+
+    expect(organizationsHandler.getTools().map((t) => t.name)).toContain(AUTH_KEY_TOOL);
+    const result = await organizationsHandler.handleCall(AUTH_KEY_TOOL, {});
+    expect(result.isError).toBeUndefined();
+    expect(getAuthKey).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['false', '0', ' FALSE ', 'False'])('hides the tool and refuses a direct call when the switch is %s', async (value) => {
+    process.env.THREATLOCKER_ALLOW_AUTH_KEY = value;
+    const getAuthKey = vi.fn().mockResolvedValue({ authKey: 'must-not-be-returned' });
+    mockClient({ getAuthKey });
+
+    expect(organizationsHandler.getTools().map((t) => t.name)).toEqual([
+      'threatlocker_organizations_list_children',
+      'threatlocker_organizations_for_move_computers',
+    ]);
+    const result = await organizationsHandler.handleCall(AUTH_KEY_TOOL, {});
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/turned off on this server/);
+    expect(result.content[0].text).not.toContain('must-not-be-returned');
+    expect(getClient).not.toHaveBeenCalled();
+    expect(getAuthKey).not.toHaveBeenCalled();
+  });
+
+  it('is not listed, not shown by navigate and not callable through the server when turned off', async () => {
+    process.env.THREATLOCKER_ALLOW_AUTH_KEY = 'false';
+    const getAuthKey = vi.fn().mockResolvedValue({ authKey: 'must-not-be-returned' });
+    mockClient({ getAuthKey });
+    const server = createMcpServer();
+    const client = new Client({ name: 'auth-key-switch-test', version: '0.0.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name)).not.toContain(AUTH_KEY_TOOL);
+    expect(tools.map((t) => t.name)).toContain('threatlocker_organizations_list_children');
+
+    const navigate = await client.callTool({ name: 'threatlocker_navigate', arguments: { domain: 'organizations' } });
+    expect(JSON.stringify(navigate.content)).not.toContain(AUTH_KEY_TOOL);
+
+    const called = await client.callTool({ name: AUTH_KEY_TOOL, arguments: {} });
+    expect(called.isError).toBe(true);
+    expect(JSON.stringify(called.content)).not.toContain('must-not-be-returned');
+    expect(getAuthKey).not.toHaveBeenCalled();
+
+    await client.close();
+  });
+
+  it('is listed through the server by default', async () => {
+    const server = createMcpServer();
+    const client = new Client({ name: 'auth-key-switch-test', version: '0.0.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name)).toContain(AUTH_KEY_TOOL);
+
+    await client.close();
   });
 });
 
