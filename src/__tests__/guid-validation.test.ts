@@ -49,6 +49,8 @@ describe('guidArgError', () => {
     expect(guidArgError({})).toBeUndefined();
     expect(guidArgError({ organizationId: '   ', computerId: null, applicationId: undefined })).toBeUndefined();
     expect(guidArgError({ organizationId: ORG, approvalRequestId: ID, computerId: ID, applicationId: ID, computerGroupId: ID, applicationIds: [ID, ` ${ORG} `] })).toBeUndefined();
+    expect(guidArgError({ policyId: ID, ringfencePolicyId: ID, tagId: ID, objectId: ID, ringfencePolicyIds: [ID, ORG] })).toBeUndefined();
+    expect(guidArgError({ policyId: '', ringfencePolicyId: ' ', tagId: null, objectId: undefined, ringfencePolicyIds: [] })).toBeUndefined();
     expect(guidArgError({ applicationIds: `${ID}, ${ORG}` })).toBeUndefined();
   });
 
@@ -57,6 +59,12 @@ describe('guidArgError', () => {
     expect(guidArgError({ computerId: 48291 })).toMatch(/^computerId must be a GUID .*not "48291"/);
     expect(guidArgError({ applicationIds: [ID, 'nope'] })).toMatch(/^applicationIds must contain only GUIDs .*not "nope"/);
     expect(guidArgError({ applicationIds: 7 })).toMatch(/^applicationIds must be a list of GUIDs/);
+    expect(guidArgError({ policyId: 'Default Deny' })).toMatch(/^policyId must be a GUID .*not "Default Deny"/);
+    expect(guidArgError({ ringfencePolicyId: 12 })).toMatch(/^ringfencePolicyId must be a GUID .*not "12"/);
+    expect(guidArgError({ tagId: `${ID}/x` })).toMatch(/^tagId must be a GUID/);
+    expect(guidArgError({ objectId: 'WS-01' })).toMatch(/^objectId must be a GUID .*not "WS-01"/);
+    expect(guidArgError({ ringfencePolicyIds: `${ID},nope` })).toMatch(/^ringfencePolicyIds must contain only GUIDs .*not "nope"/);
+    expect(guidArgError({ ringfencePolicyIds: {} })).toMatch(/^ringfencePolicyIds must be a list of GUIDs/);
     const long = guidArgError({ approvalRequestId: 'x'.repeat(500) })!;
     expect(long.length).toBeLessThan(300);
   });
@@ -86,6 +94,18 @@ describe('tools refuse a malformed GUID before anything is sent', () => {
     ['application id (research)', applicationsHandler, 'threatlocker_applications_research', { applicationId: `${ID}?x=1` }, /applicationId must be a GUID/],
     ['application ids (legacy check)', applicationsHandler, 'threatlocker_ringfence_legacy_check', { applicationIds: [ID, 'x'] }, /applicationIds must contain only GUIDs/],
     ['organization id (policy)', applicationsHandler, 'threatlocker_policies_get', { policyId: ID, organizationId: 'org-a' }, /organizationId must be a GUID/],
+    ['policy id (get)', applicationsHandler, 'threatlocker_policies_get', { policyId: 'Default Deny' }, /policyId must be a GUID/],
+    ['policy id with path characters', applicationsHandler, 'threatlocker_policies_get', { policyId: `${ID}/../x`, organizationId: ORG }, /policyId must be a GUID/],
+    ['ringfence policy id (get)', applicationsHandler, 'threatlocker_ringfence_get', { ringfencePolicyId: `${ID}/../Computer` }, /ringfencePolicyId must be a GUID/],
+    ['ringfence policy id with a query', applicationsHandler, 'threatlocker_ringfence_get', { ringfencePolicyId: `${ID}?x=1` }, /ringfencePolicyId must be a GUID/],
+    ['ringfence policy ids (legacy check)', applicationsHandler, 'threatlocker_ringfence_legacy_check', { ringfencePolicyIds: [ID, '7'] }, /ringfencePolicyIds must contain only GUIDs/],
+    ['tag id (get)', applicationsHandler, 'threatlocker_tags_get', { tagId: 'Printers' }, /tagId must be a GUID/],
+    ['organization id (tags list)', applicationsHandler, 'threatlocker_tags_list', { organizationId: 'org-a' }, /organizationId must be a GUID/],
+    ['organization id (applications search)', applicationsHandler, 'threatlocker_applications_search', { searchText: 'x', organizationId: 'org-a' }, /organizationId must be a GUID/],
+    ['organization id (applications matching)', applicationsHandler, 'threatlocker_applications_matching', { path: 'C:\\Temp\\setup.msi', organizationId: 'org-a' }, /organizationId must be a GUID/],
+    ['organization id (ringfence agent version)', applicationsHandler, 'threatlocker_ringfence_agent_version', { organizationId: 'org-a' }, /organizationId must be a GUID/],
+    ['organization id (agent versions)', computersHandler, 'threatlocker_computers_agent_versions', { organizationId: 'org-a' }, /organizationId must be a GUID/],
+    ['object id (system audit)', systemAuditHandler, 'threatlocker_system_audit_search', { objectId: 'WS-01' }, /objectId must be a GUID/],
     ['organization id (groups for permit)', computerGroupsHandler, 'threatlocker_computer_groups_for_permit', { organizationId: 'org-a' }, /organizationId must be a GUID/],
     ['organization id (system audit)', systemAuditHandler, 'threatlocker_system_audit_search', { organizationId: 'org-a' }, /organizationId must be a GUID/],
   ];
@@ -128,6 +148,29 @@ describe('well-formed GUIDs still reach the client, trimmed', () => {
     (getClient as ReturnType<typeof vi.fn>).mockResolvedValue({ computers: { get } });
     await computersHandler.handleCall('threatlocker_computers_get', { computerId: ` ${ID.toUpperCase()} ` });
     expect(get).toHaveBeenCalledWith(ID.toUpperCase());
+  });
+
+  it('policies_get, ringfence_get and tags_get', async () => {
+    const policy = vi.fn().mockResolvedValue({});
+    const ringfence = vi.fn().mockResolvedValue({});
+    const tag = vi.fn().mockResolvedValue({});
+    (getClient as ReturnType<typeof vi.fn>).mockResolvedValue({ policies: { get: policy }, ringfence: { get: ringfence }, tags: { get: tag } });
+    await applicationsHandler.handleCall('threatlocker_policies_get', { policyId: ` ${ID} `, organizationId: ORG });
+    await applicationsHandler.handleCall('threatlocker_ringfence_get', { ringfencePolicyId: ID.toUpperCase() });
+    await applicationsHandler.handleCall('threatlocker_tags_get', { tagId: 'eeeeeeee-0000-0000-0000-000000000006' });
+    expect(policy).toHaveBeenCalledWith(ID, { organizationId: ORG });
+    expect(ringfence).toHaveBeenCalledWith(ID.toUpperCase(), {});
+    expect(tag).toHaveBeenCalledWith('eeeeeeee-0000-0000-0000-000000000006', {});
+  });
+
+  it('ringfence_legacy_check and system_audit_search', async () => {
+    const hasLegacyPolicy = vi.fn().mockResolvedValue(false);
+    const search = vi.fn().mockResolvedValue({ data: [] });
+    (getClient as ReturnType<typeof vi.fn>).mockResolvedValue({ ringfence: { hasLegacyPolicy }, systemAudit: { search } });
+    await applicationsHandler.handleCall('threatlocker_ringfence_legacy_check', { ringfencePolicyIds: [ID], applicationIds: [ORG] });
+    await systemAuditHandler.handleCall('threatlocker_system_audit_search', { objectId: ` ${ID} ` });
+    expect(hasLegacyPolicy).toHaveBeenCalledWith({ applicationIds: [ORG], ringfencePolicyIds: [ID] });
+    expect(search.mock.calls[0][0]).toMatchObject({ objectId: ID });
   });
 
   it('approvals_get with an organization', async () => {

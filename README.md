@@ -92,6 +92,9 @@ MCP_HTTP_PORT=8080
 CONDUIT_S2S_SECRET=gateway-provisioned-secret
 # Optional. Unset binds 127.0.0.1. The container image sets 0.0.0.0.
 # MCP_HTTP_HOST=127.0.0.1
+# Optional. Narrows how old or how far ahead the X-Gateway-S2S timestamp may
+# be (whole seconds, 1-300; default 300, the gateway's own window).
+# CONDUIT_S2S_MAX_SKEW_SECONDS=60
 ```
 
 `CONDUIT_S2S_SECRET` is required for the HTTP transport. The process logs an error and exits non-zero when it is unset. A known placeholder value (`changeme`, `secret`, `your-s2s-secret`, `gateway-provisioned-secret`, `dev-secret` and similar) is refused the same way, also together with `MCP_ALLOW_INSECURE_DEV=1`; generate a secret with `openssl rand -hex 32`. For local development only, `MCP_ALLOW_INSECURE_DEV=1` starts the server without a secret and logs a loud warning; do not set that flag in production. The secret is never written to the logs.
@@ -100,7 +103,7 @@ When `MCP_HTTP_HOST` is unset, the server binds `127.0.0.1`. The Dockerfile sets
 
 #### Gateway Mode Headers
 When running in gateway mode, include these headers with each request:
-- `X-Gateway-S2S`: Service-to-service proof from the gateway (`t=<unix>,v1=<hmac>`). Requests without a valid header are rejected with 401 when `CONDUIT_S2S_SECRET` is set.
+- `X-Gateway-S2S`: Service-to-service proof from the gateway (`t=<unix>,v1=<hmac>`). Requests without a valid header are rejected with 401 when `CONDUIT_S2S_SECRET` is set. The proof shows that the sender holds the secret and when the header was minted; it is not tied to one request, so keep the port reachable by the gateway only. The timestamp must be within 300 s of this server's clock; `CONDUIT_S2S_MAX_SKEW_SECONDS` (1-300) narrows that, and a value outside that range is ignored with a warning.
 - `X-Threatlocker-Api-Key`: Your ThreatLocker API key (required). A request without it is rejected with 401 and does not fall back to `THREATLOCKER_API_KEY`.
 - `X-Threatlocker-Organization-Id`: Your organization ID (optional; the API defaults to the key's primary organization)
 

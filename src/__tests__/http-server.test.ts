@@ -9,6 +9,7 @@ import { logger } from '../utils/logger.js';
 
 const ENV_KEYS = [
   'CONDUIT_S2S_SECRET',
+  'CONDUIT_S2S_MAX_SKEW_SECONDS',
   'MCP_ALLOW_INSECURE_DEV',
   'MCP_HTTP_HOST',
   'MCP_HTTP_PORT',
@@ -81,6 +82,7 @@ function useHttpEnv(overrides: Record<string, string | undefined> = {}): void {
   delete process.env.THREATLOCKER_ORGANIZATION_ID;
   delete process.env.THREATLOCKER_INSTANCE;
   delete process.env.CONDUIT_S2S_SECRET;
+  delete process.env.CONDUIT_S2S_MAX_SKEW_SECONDS;
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -308,6 +310,38 @@ describe('HTTP request auth', () => {
     expect(response.status).toBe(401);
     const body = await response.json();
     expect(body.error).toMatch(/X-Gateway-S2S/);
+  });
+
+  it('keeps the 300 s window by default and narrows it with CONDUIT_S2S_MAX_SKEW_SECONDS', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const post = (port: number, ageSeconds: number) =>
+      fetch(`http://127.0.0.1:${port}/mcp`, {
+        method: 'POST',
+        headers: mcpHeaders({ 'x-gateway-s2s': mintHeader(SECRET, now - ageSeconds), 'x-threatlocker-api-key': 'header-key' }),
+        body: initializeBody,
+      });
+
+    const byDefault = await start();
+    expect((await post(byDefault.port, 120)).status).toBe(200);
+    expect((await post(byDefault.port, 400)).status).toBe(401);
+
+    const narrowed = await start({ CONDUIT_S2S_MAX_SKEW_SECONDS: '30' });
+    expect((await post(narrowed.port, 5)).status).toBe(200);
+    expect((await post(narrowed.port, 120)).status).toBe(401);
+  });
+
+  it.each(['0', '3600', 'abc'])('ignores CONDUIT_S2S_MAX_SKEW_SECONDS=%s with a warning and keeps the default window', async (value) => {
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const stderrSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { port } = await start({ CONDUIT_S2S_MAX_SKEW_SECONDS: value });
+    expect(String(warnSpy.mock.calls[0]?.[0])).toMatch(/CONDUIT_S2S_MAX_SKEW_SECONDS.*ignored.*300/);
+    expect(stderrSpy).toHaveBeenCalled();
+    const now = Math.floor(Date.now() / 1000);
+    const header = (age: number) => mcpHeaders({ 'x-gateway-s2s': mintHeader(SECRET, now - age), 'x-threatlocker-api-key': 'header-key' });
+    const inside = await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: header(120), body: initializeBody });
+    const outside = await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: header(400), body: initializeBody });
+    expect(inside.status).toBe(200);
+    expect(outside.status).toBe(401);
   });
 
   it('returns 401 in gateway mode when credential headers are missing and does not use env credentials', async () => {
