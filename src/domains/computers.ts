@@ -2,7 +2,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { DomainHandler, CallToolResult } from '../utils/types.js';
 import { getClient } from '../utils/client.js';
 import { logger } from '../utils/logger.js';
-import { ORGANIZATION_ID_PROP, optionalNumber, scope } from './lookup_utils.js';
+import { ORGANIZATION_ID_PROP, optionalNumber, scope, assertGuidArgs, requiredString } from './lookup_utils.js';
 import { elicitText } from '../utils/elicitation.js';
 
 function getTools(): Tool[] {
@@ -72,6 +72,8 @@ function getTools(): Tool[] {
 }
 
 async function handleCall(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  // computerId and organizationId are refused here unless they are GUIDs.
+  assertGuidArgs(args);
   const client = await getClient();
 
   switch (toolName) {
@@ -95,14 +97,14 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
       return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     }
     case 'threatlocker_computers_get': {
-      const computerId = args.computerId as string;
+      const computerId = requiredString(args, 'computerId');
       logger.info('API call: computers.get', { computerId });
       const computer = await client.computers.get(computerId);
       return { content: [{ type: 'text', text: JSON.stringify(computer) }] };
     }
     case 'threatlocker_computers_get_checkins': {
       const params = {
-        computerId: args.computerId as string,
+        computerId: requiredString(args, 'computerId'),
         pageNumber: args.pageNumber as number | undefined,
         pageSize: args.pageSize as number | undefined,
       };

@@ -4,6 +4,7 @@ import { getClient } from '../utils/client.js';
 import { logger } from '../utils/logger.js';
 import { elicitSelection } from '../utils/elicitation.js';
 import { buildPermitBody, type PermitChoices } from './approval_actions.js';
+import { assertGuidArgs } from './lookup_utils.js';
 
 function getTools(): Tool[] {
   return [
@@ -89,6 +90,19 @@ const WRITE_ANNOTATIONS = {
   openWorldHint: true,
 } as const;
 
+/**
+ * A write is marked destructive when it changes policy for every computer in
+ * an organization, or when this server has no way to undo it. That is the
+ * organization-wide permit and the reject (a rejected request cannot be
+ * reopened from here). The computer/group permit only adds a policy, and
+ * take-ownership leaves the request pending for anyone to action, so both
+ * keep destructiveHint false.
+ */
+const DESTRUCTIVE_WRITE_ANNOTATIONS = {
+  ...WRITE_ANNOTATIONS,
+  destructiveHint: true,
+} as const;
+
 const REQUEST_PROPS = {
   approvalRequestId: { type: 'string', description: 'Approval request ID (GUID) from threatlocker_approvals_list.' },
   organizationId: {
@@ -155,13 +169,16 @@ function writeTools(): Tool[] {
       name: 'threatlocker_approvals_permit_org_wide',
       description:
         'Approve a pending Application Control request with a new policy for EVERY computer in the request\'s organization. ' +
+        'This changes what every computer there may run, and this server cannot undo it. ' +
         'Same inputs as threatlocker_approvals_permit without scope. Call threatlocker_approvals_permit_preview with scope organization first.',
       inputSchema: { type: 'object' as const, properties: permitProps(false), required: ['approvalRequestId', 'organizationId', 'application'] } as Tool['inputSchema'],
-      annotations: { ...WRITE_ANNOTATIONS },
+      annotations: { ...DESTRUCTIVE_WRITE_ANNOTATIONS },
     },
     {
       name: 'threatlocker_approvals_reject',
-      description: 'Reject a pending approval request. The requestor is only emailed when notifyRequestor is true.',
+      description:
+        'Reject a pending approval request. A rejection cannot be undone from this server. ' +
+        'The requestor is only emailed when notifyRequestor is true.',
       inputSchema: {
         type: 'object' as const,
         properties: {
@@ -171,7 +188,7 @@ function writeTools(): Tool[] {
         },
         required: ['approvalRequestId', 'organizationId', 'reason'],
       } as Tool['inputSchema'],
-      annotations: { ...WRITE_ANNOTATIONS },
+      annotations: { ...DESTRUCTIVE_WRITE_ANNOTATIONS },
     },
     {
       name: 'threatlocker_approvals_take_ownership',
@@ -200,6 +217,9 @@ async function handleCall(toolName: string, args: Record<string, unknown>): Prom
 }
 
 async function dispatch(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  // approvalRequestId, organizationId, applicationId and computerGroupId are
+  // refused here unless they are GUIDs, before anything is sent.
+  assertGuidArgs(args);
   const client = await getClient();
 
   switch (toolName) {
@@ -227,7 +247,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>): Promis
       return { content: [{ type: 'text', text: JSON.stringify(result) }] };
     }
     case 'threatlocker_approvals_get': {
-      const approvalRequestId = args.approvalRequestId as string;
+      const approvalRequestId = requiredRequestId(args);
       const organizationId = optionalString(args.organizationId);
       logger.info('API call: approvalRequests.get', { approvalRequestId, organizationId });
       const approval = await client.approvalRequests.get(approvalRequestId, organizationId ? { organizationId } : undefined);
@@ -239,7 +259,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>): Promis
       return { content: [{ type: 'text', text: JSON.stringify(count) }] };
     }
     case 'threatlocker_approvals_get_permit_application': {
-      const approvalRequestId = args.approvalRequestId as string;
+      const approvalRequestId = requiredRequestId(args);
       const organizationId = optionalString(args.organizationId);
       logger.info('API call: approvalRequests.getPermitApplication', { approvalRequestId, organizationId });
       const permitApp = await client.approvalRequests.getPermitApplication(approvalRequestId, organizationId ? { organizationId } : undefined);
@@ -333,6 +353,12 @@ function optionalString(v: unknown): string | undefined {
 
 function errorText(text: string): CallToolResult {
   return { content: [{ type: 'text', text }], isError: true };
+}
+
+function requiredRequestId(args: Record<string, unknown>): string {
+  const approvalRequestId = optionalString(args.approvalRequestId);
+  if (!approvalRequestId) throw new Error('approvalRequestId is required.');
+  return approvalRequestId;
 }
 
 function requestArgs(args: Record<string, unknown>): { approvalRequestId: string; organizationId: string } {

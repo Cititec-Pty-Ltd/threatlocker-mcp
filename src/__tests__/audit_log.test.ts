@@ -314,12 +314,12 @@ describe('threatlocker_audit_get', () => {
 
     const result = await auditLogHandler.handleCall('threatlocker_audit_get', {
       eActionLogId: 'opaque-id',
-      organizationId: 'org-guid',
+      organizationId: '0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8',
     });
 
     expect(get).toHaveBeenCalledTimes(2);
-    expect(get).toHaveBeenNthCalledWith(1, 'opaque-id', { sourceTableId: 1, organizationId: 'org-guid' });
-    expect(get).toHaveBeenNthCalledWith(2, 'opaque-id', { sourceTableId: 2, organizationId: 'org-guid' });
+    expect(get).toHaveBeenNthCalledWith(1, 'opaque-id', { sourceTableId: 1, organizationId: '0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8' });
+    expect(get).toHaveBeenNthCalledWith(2, 'opaque-id', { sourceTableId: 2, organizationId: '0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8' });
     expect(result.isError).toBeUndefined();
     expect(JSON.parse(result.content[0].text)).toEqual({ eActionLogId: 'opaque-id', sourceTableId: 2 });
   });
@@ -405,10 +405,10 @@ describe('threatlocker_audit_get', () => {
     await auditLogHandler.handleCall('threatlocker_audit_get', {
       eActionLogId: 'opaque-id',
       sourceTableId: 2,
-      organizationId: '  org-guid  ',
+      organizationId: '  0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8  ',
     });
 
-    expect(get).toHaveBeenCalledWith('opaque-id', { sourceTableId: 2, organizationId: 'org-guid' });
+    expect(get).toHaveBeenCalledWith('opaque-id', { sourceTableId: 2, organizationId: '0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8' });
   });
 
   it('accepts a numeric-string sourceTableId', async () => {

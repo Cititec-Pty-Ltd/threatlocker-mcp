@@ -81,15 +81,15 @@ describe('threatlocker_approvals_list', () => {
 
 describe('threatlocker_approvals_get', () => {
   it('forwards the approvalRequestId and returns the mapped response', async () => {
-    const get = vi.fn().mockResolvedValue({ id: 'ar-1', status: 'Pending' });
+    const get = vi.fn().mockResolvedValue({ id: 'aaaaaaaa-0000-0000-0000-000000000001', status: 'Pending' });
     mockClient({ get });
 
     const result = await approvalRequestsHandler.handleCall('threatlocker_approvals_get', {
-      approvalRequestId: 'ar-1',
+      approvalRequestId: 'aaaaaaaa-0000-0000-0000-000000000001',
     });
 
-    expect(get).toHaveBeenCalledWith('ar-1', undefined);
-    expect(result.content[0].text).toBe(JSON.stringify({ id: 'ar-1', status: 'Pending' }));
+    expect(get).toHaveBeenCalledWith('aaaaaaaa-0000-0000-0000-000000000001', undefined);
+    expect(result.content[0].text).toBe(JSON.stringify({ id: 'aaaaaaaa-0000-0000-0000-000000000001', status: 'Pending' }));
   });
 });
 
@@ -112,10 +112,10 @@ describe('threatlocker_approvals_get_permit_application', () => {
 
     const result = await approvalRequestsHandler.handleCall(
       'threatlocker_approvals_get_permit_application',
-      { approvalRequestId: 'ar-2' },
+      { approvalRequestId: 'aaaaaaaa-0000-0000-0000-000000000002' },
     );
 
-    expect(getPermitApplication).toHaveBeenCalledWith('ar-2', undefined);
+    expect(getPermitApplication).toHaveBeenCalledWith('aaaaaaaa-0000-0000-0000-000000000002', undefined);
     expect(result.content[0].text).toBe(JSON.stringify({ applicationName: 'chrome.exe' }));
   });
 });
@@ -139,7 +139,7 @@ describe('Approval Center authentication errors', () => {
     mockClient({ get: vi.fn().mockRejectedValue(new Error('Authentication failed: bad key test-secret')) });
 
     const result = await approvalRequestsHandler.handleCall('threatlocker_approvals_get', {
-      approvalRequestId: 'ar-1',
+      approvalRequestId: 'aaaaaaaa-0000-0000-0000-000000000001',
     });
 
     expect(result.isError).toBe(true);

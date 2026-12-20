@@ -53,8 +53,8 @@ A Model Context Protocol (MCP) server that provides AI assistants with access to
 - `threatlocker_approvals_get_permit_application` - Get permit application details
 - `threatlocker_approvals_permit_preview` - Read only: show exactly what a permit (computer, group or organization) would send, without sending it
 - `threatlocker_approvals_permit` - Approve a request for the requesting computer or a computer group (write; preview it first)
-- `threatlocker_approvals_permit_org_wide` - Approve a request for every computer in its organization (write)
-- `threatlocker_approvals_reject` - Reject a request, optionally emailing the requestor (write)
+- `threatlocker_approvals_permit_org_wide` - Approve a request for every computer in its organization (write, marked destructive: it changes policy for the whole organization)
+- `threatlocker_approvals_reject` - Reject a request, optionally emailing the requestor (write, marked destructive: a rejection cannot be undone from this server)
 - `threatlocker_approvals_take_ownership` - Assign a request to the API user (write)
 
 > **Troubleshooting:** if approval tools return an HTTP 401 / "Authentication failed" while audit tools work with the same key, the ThreatLocker API user/role lacks Approval Center permissions. An admin must grant them in the ThreatLocker portal; retrying will not help.
@@ -66,8 +66,10 @@ A Model Context Protocol (MCP) server that provides AI assistants with access to
 
 ### Organizations
 - `threatlocker_organizations_list_children` - List child organizations
-- `threatlocker_organizations_get_auth_key` - Get the installation auth key for the organization the configured credentials are scoped to. The result is a sensitive key and is never logged. Reports an explicit error instead of `{}` when ThreatLocker returns no JSON key, and returns text bodies with SDK 3.0.2
+- `threatlocker_organizations_get_auth_key` - **Returns a credential**: the agent installation auth key for the organization the configured credentials are scoped to, in plain text in the tool result. The key is never logged. Remove the tool with `THREATLOCKER_ALLOW_AUTH_KEY=false` (see Sensitive tools). Reports an explicit error instead of `{}` when ThreatLocker returns no JSON key, and returns text bodies with SDK 3.0.2
 - `threatlocker_organizations_for_move_computers` - Get organizations for computer moves
+
+Approval request, organization, computer, application and computer group IDs are GUIDs. A tool refuses an ID argument of any other shape before anything is sent to ThreatLocker.
 
 ## Configuration
 
@@ -85,15 +87,16 @@ MCP_TRANSPORT=stdio
 AUTH_MODE=gateway
 MCP_TRANSPORT=http
 MCP_HTTP_PORT=8080
-# Required. The HTTP server exits non-zero if this is empty.
+# Required. The HTTP server exits non-zero if this is empty or a known
+# placeholder (including the literal example below).
 CONDUIT_S2S_SECRET=gateway-provisioned-secret
 # Optional. Unset binds 127.0.0.1. The container image sets 0.0.0.0.
 # MCP_HTTP_HOST=127.0.0.1
 ```
 
-`CONDUIT_S2S_SECRET` is required for the HTTP transport. The process logs an error and exits non-zero when it is unset. For local development only, `MCP_ALLOW_INSECURE_DEV=1` starts the server anyway and logs a loud warning; do not set that flag in production. The secret is never written to the logs.
+`CONDUIT_S2S_SECRET` is required for the HTTP transport. The process logs an error and exits non-zero when it is unset. A known placeholder value (`changeme`, `secret`, `your-s2s-secret`, `gateway-provisioned-secret`, `dev-secret` and similar) is refused the same way, also together with `MCP_ALLOW_INSECURE_DEV=1`; generate a secret with `openssl rand -hex 32`. For local development only, `MCP_ALLOW_INSECURE_DEV=1` starts the server without a secret and logs a loud warning; do not set that flag in production. The secret is never written to the logs.
 
-When `MCP_HTTP_HOST` is unset, the server binds `127.0.0.1`. The Dockerfile sets `MCP_HTTP_HOST=0.0.0.0` so the process listens inside the container; publish that port on localhost.
+When `MCP_HTTP_HOST` is unset, the server binds `127.0.0.1`. The Dockerfile sets `MCP_HTTP_HOST=0.0.0.0` so the process listens inside the container; publish that port on localhost. With `MCP_ALLOW_INSECURE_DEV=1` and no secret, nothing authenticates the caller, so the server always binds `127.0.0.1`: `MCP_HTTP_HOST` is ignored (a warning is logged when it names another address). In a container that means the port cannot be reached from outside the container.
 
 #### Gateway Mode Headers
 When running in gateway mode, include these headers with each request:
@@ -102,6 +105,15 @@ When running in gateway mode, include these headers with each request:
 - `X-Threatlocker-Organization-Id`: Your organization ID (optional; the API defaults to the key's primary organization)
 
 `/health` and `/healthz` stay unauthenticated and do not read credentials. The stdio transport does not use `CONDUIT_S2S_SECRET`.
+
+### Sensitive tools
+```bash
+# Default (unset): threatlocker_organizations_get_auth_key is available.
+# false or 0: the tool is not listed and a direct call is refused.
+THREATLOCKER_ALLOW_AUTH_KEY=false
+```
+
+`threatlocker_organizations_get_auth_key` returns an organisation's agent installation key, which is a credential. Leave the switch unset where the host already limits the tool to the people who need it; set it to `false` (or `0`) anywhere else. Any other value keeps the tool.
 
 ### Logging
 ```bash
@@ -143,8 +155,9 @@ echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' | npm start
 
 # HTTP mode. CONDUIT_S2S_SECRET is required unless you set
 # MCP_ALLOW_INSECURE_DEV=1 (local development only; logs a loud warning).
-# The server binds 127.0.0.1 unless MCP_HTTP_HOST is set.
-MCP_TRANSPORT=http AUTH_MODE=gateway CONDUIT_S2S_SECRET=dev-secret npm run start:http
+# The server binds 127.0.0.1 unless MCP_HTTP_HOST is set (always 127.0.0.1
+# with MCP_ALLOW_INSECURE_DEV=1). Placeholder secrets are refused.
+MCP_TRANSPORT=http AUTH_MODE=gateway CONDUIT_S2S_SECRET="$(openssl rand -hex 32)" npm run start:http
 curl http://127.0.0.1:8080/health
 ```
 

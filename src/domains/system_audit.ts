@@ -2,7 +2,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { DomainHandler, CallToolResult } from '../utils/types.js';
 import { getClient } from '../utils/client.js';
 import { logger } from '../utils/logger.js';
-import { ORGANIZATION_ID_PROP, json, optionalNumber, optionalString, scope } from './lookup_utils.js';
+import { ORGANIZATION_ID_PROP, json, optionalNumber, optionalString, scope, assertGuidArgs } from './lookup_utils.js';
 
 function getTools(): Tool[] {
   return [
@@ -33,6 +33,7 @@ function getTools(): Tool[] {
 }
 
 async function handleCall(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  assertGuidArgs(args);
   const client = await getClient();
   if (toolName !== 'threatlocker_system_audit_search') {
     return { content: [{ type: 'text', text: `Unknown tool: ${toolName}` }], isError: true };

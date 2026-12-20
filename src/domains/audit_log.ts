@@ -3,6 +3,7 @@ import type { DomainHandler, CallToolResult } from '../utils/types.js';
 import { getClient } from '../utils/client.js';
 import { logger } from '../utils/logger.js';
 import { elicitSelection } from '../utils/elicitation.js';
+import { guidArgError } from './lookup_utils.js';
 
 /** actionType values ActionLogGetByParametersV2 matches exactly. */
 export const AUDIT_ACTION_TYPES = [
@@ -239,6 +240,12 @@ function getTools(): Tool[] {
 }
 
 async function handleCall(toolName: string, args: Record<string, unknown>): Promise<CallToolResult> {
+  // organizationId and computerId are refused unless they are GUIDs, before
+  // anything is sent. threatlocker_audit_search takes neither.
+  if (toolName === 'threatlocker_audit_get' || toolName === 'threatlocker_audit_file_history') {
+    const idError = guidArgError({ organizationId: args.organizationId, computerId: toolName === 'threatlocker_audit_file_history' ? args.computerId : undefined });
+    if (idError) return { content: [{ type: 'text', text: `${toolName} ${idError}` }], isError: true };
+  }
   const client = await getClient();
 
   switch (toolName) {
