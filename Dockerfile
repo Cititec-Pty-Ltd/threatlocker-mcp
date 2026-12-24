@@ -38,6 +38,9 @@ RUN addgroup -g 1001 -S mcp && \
 # Set working directory
 WORKDIR /app
 
+# Apache-2.0 asks that anyone who gets the image also gets the licence.
+COPY LICENSE ./
+
 # Copy package files and built application from builder stage
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/dist ./dist
@@ -85,16 +88,16 @@ ARG BUILD_DATE="unknown"
 
 # Labels for metadata
 LABEL io.modelcontextprotocol.server.name="io.github.WYRE-AI/threatlocker-mcp"
-LABEL maintainer="engineering@wyre.ai"
+LABEL maintainer="Cititec Pty Ltd"
 LABEL version="${VERSION}"
 LABEL description="ThreatLocker MCP Server - Model Context Protocol server for ThreatLocker Portal API"
 LABEL org.opencontainers.image.title="threatlocker-mcp"
-LABEL org.opencontainers.image.description="Model Context Protocol server for ThreatLocker Portal API integration"
+LABEL org.opencontainers.image.description="Model Context Protocol server for ThreatLocker Portal API integration (Cititec fork of WYRE-AI/threatlocker-mcp)"
 LABEL org.opencontainers.image.version="${VERSION}"
 LABEL org.opencontainers.image.created="${BUILD_DATE}"
 LABEL org.opencontainers.image.revision="${COMMIT_SHA}"
 LABEL org.opencontainers.image.source="https://github.com/Cititec-Pty-Ltd/threatlocker-mcp"
 LABEL org.opencontainers.image.documentation="https://github.com/Cititec-Pty-Ltd/threatlocker-mcp/blob/main/README.md"
 LABEL org.opencontainers.image.url="https://github.com/Cititec-Pty-Ltd/threatlocker-mcp/pkgs/container/threatlocker-mcp"
-LABEL org.opencontainers.image.vendor="Wyre Technology"
+LABEL org.opencontainers.image.vendor="Cititec Pty Ltd"
 LABEL org.opencontainers.image.licenses="Apache-2.0"
